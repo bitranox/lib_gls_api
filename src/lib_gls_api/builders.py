@@ -6,14 +6,16 @@ answer is lost, so every builder needs one.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
+from .domain.errors import FieldProblem, RequestValueError
+from .models._base import from_caller
 from .models.addresses import Address, Consignee, Shipper
 from .models.services import PickAndReturnService, PickAndShipService, ShopDeliveryService, ShopReturnService
-from .models.shipments import Parcel, Shipment
+from .models.shipments import Shipment
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
     from datetime import date
 
     from .domain.enums import ReturnQrFormat
@@ -21,6 +23,11 @@ if TYPE_CHECKING:
     from .models.services import ParcelService, ShipmentService
 
 __all__ = ["parcel_shipment", "pickup_shipment", "shop_delivery_shipment", "shop_return_shipment"]
+
+_T = TypeVar("_T")
+
+#: What an error names: a shipment is built to be created.
+_OPERATION = "create_shipment"
 
 
 def parcel_shipment(
@@ -44,7 +51,7 @@ def parcel_shipment(
         The shipment.
 
     Raises:
-        ValueError: A value cannot be sent; ``pydantic.ValidationError`` names the field.
+        RequestValueError: A value cannot be sent; ``problems`` names the field.
 
     Examples:
         >>> address = Address(name1="Erika Example", street="Sample Street 1", zip_code="1010", city="Vienna", country_code="AT")
@@ -53,13 +60,14 @@ def parcel_shipment(
     """
     if isinstance(weights, str):
         # A text is a sequence too: "25" would become parcels of 2 kg and 5 kg.
-        raise ValueError("weights must be a list of weights, not one text")
-    return Shipment(
-        consignee=_consignee(to),
-        parcels=tuple(_parcel(weight, parcel_services) for weight in weights),
-        references=(reference,),
-        services=tuple(services),
-    )
+        raise RequestValueError(_OPERATION, problems=[FieldProblem(field="weights", message="must be a list of weights, not one text")])
+    values = {
+        "consignee": Consignee(address=to) if isinstance(to, Address) else to,
+        "parcels": tuple({"weight": weight, "services": tuple(parcel_services)} for weight in weights),
+        "references": (reference,),
+        "services": tuple(services),
+    }
+    return _built(lambda: Shipment.model_validate(values))
 
 
 def shop_delivery_shipment(to: Address | Consignee, *, shop_id: str, weights: Sequence[WeightInput], reference: str) -> Shipment:
@@ -73,8 +81,12 @@ def shop_delivery_shipment(to: Address | Consignee, *, shop_id: str, weights: Se
 
     Returns:
         The shipment.
+
+    Raises:
+        RequestValueError: A value cannot be sent; ``problems`` names the field.
     """
-    return parcel_shipment(to, weights=weights, reference=reference, services=(ShopDeliveryService(shop_id=shop_id),))
+    service = _built(lambda: ShopDeliveryService(shop_id=shop_id))
+    return parcel_shipment(to, weights=weights, reference=reference, services=(service,))
 
 
 def shop_return_shipment(sender: Address | Consignee, *, reference: str, weight: WeightInput, labels: int = 1, qr: ReturnQrFormat | None = None) -> Shipment:
@@ -89,8 +101,12 @@ def shop_return_shipment(sender: Address | Consignee, *, reference: str, weight:
 
     Returns:
         The shipment.
+
+    Raises:
+        RequestValueError: A value cannot be sent; ``problems`` names the field.
     """
-    return parcel_shipment(sender, weights=(weight,), reference=reference, services=(ShopReturnService(labels=labels, qr=qr),))
+    service = _built(lambda: ShopReturnService(labels=labels, qr=qr))
+    return parcel_shipment(sender, weights=(weight,), reference=reference, services=(service,))
 
 
 def pickup_shipment(
@@ -115,16 +131,17 @@ def pickup_shipment(
 
     Returns:
         The shipment.
+
+    Raises:
+        RequestValueError: A value cannot be sent; ``problems`` names the field.
     """
+    kind = PickAndReturnService if deliver_to is None else PickAndShipService
+    service = _built(lambda: kind(pickup_date=pickup_date))
+    shipment = parcel_shipment(pick_up_at, weights=weights, reference=reference, services=(service,))
     if deliver_to is None:
-        return parcel_shipment(pick_up_at, weights=weights, reference=reference, services=(PickAndReturnService(pickup_date=pickup_date),))
-    shipment = parcel_shipment(pick_up_at, weights=weights, reference=reference, services=(PickAndShipService(pickup_date=pickup_date),))
-    return Shipment.model_validate(dict(shipment) | {"shipper": Shipper(alternative_address=deliver_to)})
+        return shipment
+    return _built(lambda: Shipment.model_validate(dict(shipment) | {"shipper": Shipper(alternative_address=deliver_to)}))
 
 
-def _consignee(to: Address | Consignee) -> Consignee:
-    return Consignee(address=to) if isinstance(to, Address) else to
-
-
-def _parcel(weight: WeightInput, services: Sequence[ParcelService]) -> Parcel:
-    return Parcel.model_validate({"weight": weight, "services": tuple(services)})
+def _built(build: Callable[[], _T]) -> _T:
+    return from_caller(_OPERATION, build, name="shipment")

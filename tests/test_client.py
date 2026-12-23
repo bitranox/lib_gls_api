@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from fake_gls import PREFIX, Behaviour, FakeServer, Recorded, Reply, answer, make_settings, refusal, running_server
-from pydantic import ValidationError
 
 from lib_gls_api import (
     Address,
@@ -680,7 +679,7 @@ def test_weights_that_cannot_be_are_refused(weights: Any) -> None:
 
 
 def test_a_blank_reference_is_refused() -> None:
-    with pytest.raises(ValidationError, match="references"):
+    with pytest.raises(RequestValueError, match="references"):
         parcel_shipment(make_address(), weights=["1"], reference=" ")
 
 

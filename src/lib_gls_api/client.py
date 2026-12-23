@@ -13,7 +13,7 @@ from datetime import date  # noqa: TC003 - part of the public signatures
 from decimal import Decimal  # noqa: TC003 - part of the public signatures
 from typing import TYPE_CHECKING, Annotated, TypeVar
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter
 
 from .application import operations as api
 from .builders import parcel_shipment
@@ -26,6 +26,7 @@ from .models._base import (
     Text20,
     TrackId,
     Weight,
+    from_caller,
     read_answer,
     to_json_bytes,
     wire_value,
@@ -151,7 +152,10 @@ class GlsClient:
     # --- shipments ---------------------------------------------------------------------------
 
     def ship(self, to: Address | Consignee, *, weights: Sequence[WeightInput], reference: str, services: Sequence[ShipmentService] = ()) -> CreatedShipment:
-        """Create a shipment with one parcel for each weight: the common case in one call."""
+        """Create a shipment with one parcel for each weight: the common case in one call.
+
+        A value that cannot be sent raises :class:`RequestValueError`, as in every other method.
+        """
         return self.create_shipment(parcel_shipment(to, weights=weights, reference=reference, services=services))
 
     def create_shipment(
@@ -163,7 +167,7 @@ class GlsClient:
         return_options: ReturnOptions | None = None,
     ) -> CreatedShipment:
         """Create the parcels and return their numbers and labels. Never sent twice."""
-        filled = self._filled(shipment)
+        filled = self._filled(api.CREATE_SHIPMENT, shipment)
         output = printing if printing is not None else self._defaults.printing
         _refuse(
             api.CREATE_SHIPMENT,
@@ -176,7 +180,7 @@ class GlsClient:
 
     def validate_shipment(self, shipment: Shipment) -> ValidationReport:
         """Ask GLS what is wrong with a shipment, without creating it."""
-        filled = self._filled(shipment)
+        filled = self._filled(api.VALIDATE_SHIPMENT, shipment)
         _refuse(api.VALIDATE_SHIPMENT, (*_contact_problems(filled), *shipment_problems(filled)))
         request = api.OperationRequest(api.VALIDATE_SHIPMENT, body=to_json_bytes({"Shipment": filled.wire()}))
         return self._read(request, _reader(ValidationReport))
@@ -304,14 +308,18 @@ class GlsClient:
         contact = order.contact_id or self._defaults.contact_id
         if contact is None:
             raise RequestValueError(api.ORDER_PICKUP.name, problems=(FieldProblem(field="contact_id", message="is not set"),))
+        contact = _checked(api.ORDER_PICKUP, _CONTACT_ID, contact, name="contact_id")
         body = order.wire() | {"ContactID": contact}
         request = api.OperationRequest(api.ORDER_PICKUP, body=to_json_bytes(body), references=(contact, order.preferred_date.isoformat()))
         return self._write(request, _reader(PickupConfirmation), track_ids=lambda _: ())
 
     # --- inside ------------------------------------------------------------------------------
 
-    def _filled(self, shipment: Shipment) -> Shipment:
+    def _filled(self, spec: api.OperationSpec, shipment: Shipment) -> Shipment:
         """Return the shipment with the defaults in the fields it leaves open."""
+        return from_caller(spec.name, lambda: self._with_defaults(shipment), name="shipment")
+
+    def _with_defaults(self, shipment: Shipment) -> Shipment:
         shipper = shipment.shipper or Shipper()
         if shipper.contact_id is None and self._defaults.contact_id is not None:
             shipper = Shipper.model_validate(dict(shipper) | {"contact_id": self._defaults.contact_id})
@@ -382,8 +390,4 @@ def _refuse(spec: api.OperationSpec, problems: Sequence[FieldProblem]) -> None:
 
 
 def _checked(spec: api.OperationSpec, kind: TypeAdapter[_T], value: object, *, name: str) -> _T:
-    try:
-        return kind.validate_python(value)
-    except ValidationError as error:
-        problems = [FieldProblem(field=name, message=line["msg"]) for line in error.errors(include_url=False, include_input=False)]
-    raise RequestValueError(spec.name, problems=problems)
+    return from_caller(spec.name, lambda: kind.validate_python(value), name=name)

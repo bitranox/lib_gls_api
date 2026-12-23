@@ -28,6 +28,10 @@ with create_client(load_settings()) as gls:
         raise
 ```
 
+A value GLS cannot take, such as a weight of 0.05 kg, is a `RequestValueError` from the client and
+from the builders. A model you build yourself, such as `Address(...)`, raises pydantic's
+`ValidationError` instead, before any call.
+
 `outcome` is `None` for calls that change nothing; those are retried by the library.
 
 | Error                                                             | When                                                                                            |

@@ -37,7 +37,7 @@ from pydantic import (
 )
 
 from ..adapters.wire import read_json
-from ..domain.errors import FieldProblem, problem_line
+from ..domain.errors import FieldProblem, RequestValueError, problem_line
 from ..domain.text import first_forbidden, shown_character
 
 if TYPE_CHECKING:
@@ -78,6 +78,7 @@ __all__ = [
     "as_items",
     "checked_text",
     "decoded_bytes",
+    "from_caller",
     "known_or_text",
     "model_fields",
     "plain_number",
@@ -121,6 +122,28 @@ class RequestModel(BaseModel):
                 continue
             found[field.serialization_alias or name] = wire_value(value)
         return found
+
+
+def from_caller(operation: str, build: Callable[[], _T], *, name: str) -> _T:
+    """Return what ``build`` makes of the caller's values.
+
+    Args:
+        operation: The operation the values are for.
+        build: Checks the values, or builds a model from them.
+        name: What to call the value as a whole.
+
+    Returns:
+        What ``build`` returned.
+
+    Raises:
+        RequestValueError: A value cannot be sent; it is not repeated.
+    """
+    try:
+        return build()
+    except ValidationError as error:
+        lines = error.errors(include_url=False, include_input=False, include_context=False)
+    # Raised outside the handler: the cause would keep the values.
+    raise RequestValueError(operation, problems=[problem_line(line["loc"], message=line["msg"], empty=name) for line in lines])
 
 
 def wire_value(value: object) -> object:
