@@ -53,6 +53,8 @@ With `--json` one ASCII JSON object is printed:
 repeating a command that changes something: see [errors.md](errors.md). `cancel` with several
 parcels has one outcome for all: `unknown` if one is unknown, else `completed` if one was
 cancelled; `data.parcels` and `data.failed` name each parcel, and `error.message` counts them. Label bytes are never in
-the output; `data.files` names the saved files. When GLS sent fewer parcels or labels than asked for,
+the output; `data.files` names the saved files. When a file cannot be saved, such as on a full disk,
+`ship` and `reprint` keep the others, end with `2` and the outcome `completed`, and name each parcel
+that needs a reprint. When GLS sent fewer parcels or labels than asked for,
 `ship` and `reprint` still end with `0`, because the parcels exist, and warn on stderr;
 `data.unreadable_documents` and `data.unreadable_parcels` count what could not be read.

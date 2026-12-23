@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,12 +14,25 @@ if TYPE_CHECKING:
     from .models.created import CreatedShipment, PrintedDocument
     from .models.tracking import ProofOfDelivery
 
-__all__ = ["save_document", "save_labels"]
+__all__ = ["SavedLabels", "save_document", "save_labels", "save_what_can_be_saved"]
 
 _STEM = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _NOT_IN_A_STEM = re.compile(r"[^A-Za-z0-9_-]")
 _LONGEST_STEM = 100
 _TEMPORARY = ".tmp"
+
+
+@dataclass(frozen=True, slots=True)
+class SavedLabels:
+    """The label files that were written, and those that were not.
+
+    Attributes:
+        files: The files, in the order of the documents.
+        unsaved: The place of each document that has no file, counted from 0, and what went wrong.
+    """
+
+    files: tuple[Path, ...]
+    unsaved: tuple[tuple[int, OSError], ...] = ()
 
 
 def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | None = None, overwrite: bool = False) -> tuple[Path, ...]:
@@ -45,9 +59,8 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
         raise ValueError("stem must be 1 to 100 letters, digits, '_' or '-'")
     if not created.documents:
         return ()
-    name = stem if stem is not None else _default_stem(created)
     folder = Path(directory)
-    targets = tuple(folder / f"{name}-{number}{document.suffix}" for number, document in enumerate(created.documents, start=1))
+    targets = _targets(created, folder, stem=stem)
     if not overwrite:
         for target in targets:
             _refuse_existing(target)
@@ -59,6 +72,34 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
     else:
         _create_all(contents)
     return targets
+
+
+def save_what_can_be_saved(created: CreatedShipment, directory: Path, *, stem: str | None = None, overwrite: bool = False) -> SavedLabels:
+    """Like :func:`save_labels`, but keep each file that could be written when another could not.
+
+    For a caller that cannot hold on to ``created``: a file that is written is a label less to reprint.
+
+    Args:
+        created: The answer of ``create_shipment`` or ``reprint_parcel``.
+        directory: Where the files go; created when it is missing.
+        stem: The start of each name, checked by the caller; the first TrackID when None.
+        overwrite: Replace files that exist.
+
+    Returns:
+        What was written and what was not.
+    """
+    write = atomic_write if overwrite else atomic_create
+    files: list[Path] = []
+    unsaved: list[tuple[int, OSError]] = []
+    for place, (target, document) in enumerate(zip(_targets(created, directory, stem=stem), created.documents, strict=True)):
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            write(target, chunks=(document.data,), suffix=_TEMPORARY)
+        except OSError as error:
+            unsaved.append((place, error))
+        else:
+            files.append(target)
+    return SavedLabels(files=tuple(files), unsaved=tuple(unsaved))
 
 
 def save_document(document: PrintedDocument | ProofOfDelivery, path: str | Path, *, overwrite: bool = False) -> Path:
@@ -83,6 +124,11 @@ def save_document(document: PrintedDocument | ProofOfDelivery, path: str | Path,
     write = atomic_write if overwrite else atomic_create
     write(target, chunks=(document.data,), suffix=_TEMPORARY)
     return target
+
+
+def _targets(created: CreatedShipment, folder: Path, *, stem: str | None) -> tuple[Path, ...]:
+    name = stem if stem is not None else _default_stem(created)
+    return tuple(folder / f"{name}-{number}{document.suffix}" for number, document in enumerate(created.documents, start=1))
 
 
 def _create_all(contents: tuple[tuple[Path, bytes], ...]) -> None:

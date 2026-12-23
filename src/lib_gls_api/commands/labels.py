@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from ..domain.errors import FieldProblem, Outcome, RequestValueError
 from ..domain.text import loggable
-from ..labels import save_labels
+from ..labels import SavedLabels, save_what_can_be_saved
 from ..models.services import PickAndReturnService, PickAndShipService
 from ..models.shipments import ReturnLabels
 from .partial import PartialError
@@ -29,18 +29,30 @@ _SUFFIXES = r"\.(pdf|png|zpl|bin)"
 
 
 class LabelsNotSavedError(PartialError):
-    """GLS made the parcels, but their files could not be written.
+    """GLS made the parcels, but some of their files could not be written.
 
     Attributes:
-        data: The answer without the label bytes, so the parcel numbers are not lost.
+        data: The answer without the label bytes, so the parcel numbers are not lost, and the ``files`` that were saved.
     """
 
-    def __init__(self, data: dict[str, object], *, cause: Exception, track_ids: tuple[str, ...]) -> None:
+    def __init__(self, data: dict[str, object], *, what: str, advice: str) -> None:
         """Create the error."""
-        again = " or ".join(f"reprint --track-id {loggable(track_id)}" for track_id in track_ids[:1])
-        advice = f"; get a new label with: {again}" if again else ""
-        message = f"GLS made the parcels, but the labels were not saved: {cause}. Do not repeat the request{advice}"
-        super().__init__(data, message=message, outcome=Outcome.COMPLETED)
+        super().__init__(data, message=f"GLS made the parcels, but {what}. Do not repeat the request; {advice}", outcome=Outcome.COMPLETED)
+
+
+def _not_saved(created: CreatedShipment, saved: SavedLabels, *, data: dict[str, object], missing: Sequence[str]) -> LabelsNotSavedError:
+    total = len(created.documents)
+    what = "; ".join((f"{len(saved.unsaved)} of {total} label files were not saved: {saved.unsaved[0][1]}", *missing))
+    tracks = created.track_ids
+    if not saved.files:
+        return LabelsNotSavedError(data, what=what, advice=f"get new labels with: {_reprints(tracks)}")
+    if total == len(tracks) and not (created.unreadable_parcels or created.unreadable_documents):
+        again = _reprints([tracks[place] for place, _ in saved.unsaved])
+        advice = f"by the order of the files, get a new label with: {again}; make sure first that no saved file is the label of that parcel"
+        return LabelsNotSavedError(data, what=what, advice=advice)
+    # Nothing in the answer says to which parcel a file belongs, and a reprint cancels a label that is good.
+    advice = f"look at the saved files first, and get a new label only for a parcel that has none, with: {_reprints(tracks)}"
+    return LabelsNotSavedError(data, what=what, advice=advice)
 
 
 def _reprints(track_ids: Sequence[str]) -> str:
@@ -133,13 +145,17 @@ class LabelTarget:
             LabelsNotSavedError: The request was carried out, but a file could not be written.
         """
         created = make()
-        shown: dict[str, object] = {"track_ids": list(created.track_ids)}
+        saved = save_what_can_be_saved(created, self._folder, stem=self._stem, overwrite=self._overwrite)
+        files = [str(path) for path in saved.files]
         try:
-            shown = shown_shipment(created)
-            paths = save_labels(created, self._folder, stem=self._stem, overwrite=self._overwrite)
+            shown = shown_shipment(created) | {"files": files}
         except Exception as error:  # whatever fails here, the parcels exist and must be named
-            raise LabelsNotSavedError(shown, cause=error, track_ids=created.track_ids) from error
-        return shown | {"files": [str(path) for path in paths]}, expected.missing(created)
+            named: dict[str, object] = {"track_ids": list(created.track_ids), "files": files}
+            what = f"the answer cannot be shown ({type(error).__name__})"
+            raise LabelsNotSavedError(named, what=what, advice="the saved files and the TrackIDs are in the data") from error
+        if saved.unsaved:
+            raise _not_saved(created, saved, data=shown, missing=expected.missing(created)) from saved.unsaved[0][1]
+        return shown, expected.missing(created)
 
     def _refuse_taken(self, stem: str) -> None:
         taken = re.compile(re.escape(stem) + "-[0-9]+" + _SUFFIXES)

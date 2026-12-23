@@ -250,8 +250,8 @@ def test_without_json_an_error_is_one_line_on_stderr(capsys: pytest.CaptureFixtu
     assert "Traceback" not in captured.err
 
 
-def test_a_failure_after_the_answer_never_reads_as_not_sent(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("lib_gls_api.commands.labels.save_labels", _cannot_save)
+def test_a_failure_after_the_answer_never_reads_as_not_sent(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "ABCD1234-1.pdf").mkdir()
     with running_server([answer(CREATED)]) as server:
         code = _run(server, "ship", _request(tmp_path), "--out", str(tmp_path), "--json")
 
@@ -259,10 +259,6 @@ def test_a_failure_after_the_answer_never_reads_as_not_sent(tmp_path: Path, caps
     assert (code, found["error"]["outcome"]) == (2, "completed")
     assert found["data"]["parcels"][0]["track_id"] == "ABCD1234"
     assert "reprint --track-id ABCD1234" in found["error"]["message"]
-
-
-def _cannot_save(*_: object, **__: object) -> tuple[Path, ...]:
-    raise ValueError("boom")
 
 
 @pytest.mark.parametrize(
