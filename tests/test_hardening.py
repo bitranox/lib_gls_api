@@ -118,7 +118,7 @@ def test_a_file_that_appears_after_the_check_is_not_replaced(save: str, tmp_path
     # The check before writing cannot see a file another program creates right after it.
     target = tmp_path / "ABCD1234-1.pdf"
     target.write_bytes(b"theirs")
-    monkeypatch.setattr("lib_gls_api.labels._refuse_existing", _sees_nothing)
+    monkeypatch.setattr("lib_gls_api.labels.refuse_existing", _sees_nothing)
     document = PrintedDocument(data=b"%PDF ours")
     created = CreatedShipment(parcels=(ParcelData.model_validate({"TrackID": "ABCD1234"}),), documents=(document,))
 
@@ -136,7 +136,7 @@ def test_a_folder_without_hard_links_still_never_replaces(tmp_path: Path, monkey
     monkeypatch.setattr("os.link", no_links)
     document = PrintedDocument(data=b"%PDF ours")
     assert save_document(document, tmp_path / "a.pdf").read_bytes() == b"%PDF ours"
-    monkeypatch.setattr("lib_gls_api.labels._refuse_existing", _sees_nothing)
+    monkeypatch.setattr("lib_gls_api.labels.refuse_existing", _sees_nothing)
     with pytest.raises(FileExistsError):
         save_document(document, tmp_path / "a.pdf")
     assert [path.name for path in tmp_path.iterdir()] == ["a.pdf"]

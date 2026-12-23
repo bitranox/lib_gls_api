@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import errno
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import rich_click as click
 
-from ..adapters.files import atomic_create, atomic_write
+from ..adapters.files import atomic_create, atomic_write, refuse_existing
 from ..domain.enums import ParcelShopType
 from ..domain.errors import NotFoundError
 from ..models.parcelshops import AddressSearch, LocationSearch
-from ..typed_click import argument, option
+from ..typed_click import PLAIN_FLOAT, PLAIN_INT, argument, option
 from .context import CLICK_CONTEXT_SETTINGS
 from .runner import COMMAND, Result, client_of, json_option, run
 
@@ -64,8 +63,8 @@ def country(ctx: click.Context, *, country_code: str, target: str, overwrite: bo
 
     def work() -> Result:
         path = Path(target)
-        if not overwrite and path.exists():
-            raise FileExistsError(errno.EEXIST, "the file exists", target)
+        if not overwrite:
+            refuse_existing(path)
         count = [0]
         with client_of(ctx, changes=False) as client, client.open_parcel_shops(country_code) as shops:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,8 +78,8 @@ def country(ctx: click.Context, *, country_code: str, target: str, overwrite: bo
 def _filter_options(command: Callable[..., Any]) -> Callable[..., Any]:
     for decorator in reversed(
         (
-            option("--distance", "distance_km", type=int, default=None, help="Farthest distance in kilometres"),
-            option("--max", "max_shops", type=int, default=None, help="Most shops to return"),
+            option("--distance", "distance_km", type=PLAIN_INT, default=None, help="Farthest distance in kilometres"),
+            option("--max", "max_shops", type=PLAIN_INT, default=None, help="Most shops to return"),
             option("--type", "shop_type", type=click.Choice([str(item) for item in ParcelShopType]), default=None),
             option("--partner", "partner_ids", multiple=True, help="A shop network; may be repeated"),
         )
@@ -122,8 +121,8 @@ def address(ctx: click.Context, *, as_json: bool, **given: object) -> None:
 
 
 @parcelshops.command("near", **COMMAND)
-@option("--latitude", type=float, required=True)
-@option("--longitude", type=float, required=True)
+@option("--latitude", type=PLAIN_FLOAT, required=True)
+@option("--longitude", type=PLAIN_FLOAT, required=True)
 @_filter_options
 @json_option
 @click.pass_context

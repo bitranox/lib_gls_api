@@ -12,12 +12,13 @@ from typing import TYPE_CHECKING
 from ..domain.errors import FieldProblem, Outcome, RequestValueError
 from ..domain.text import loggable
 from ..labels import SavedLabels, save_what_can_be_saved
+from ..models._base import is_track_id
 from ..models.services import PickAndReturnService, PickAndShipService
 from ..models.shipments import ReturnLabels
 from .partial import PartialError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from ..models.created import CreatedShipment
     from .requests import ShipRequest
@@ -56,7 +57,14 @@ def _not_saved(created: CreatedShipment, saved: SavedLabels, *, data: dict[str, 
 
 
 def _reprints(track_ids: Sequence[str]) -> str:
-    return " and ".join(f"reprint --track-id {loggable(track_id)}" for track_id in track_ids)
+    return " and ".join(map(_reprint, track_ids))
+
+
+def _reprint(track_id: str) -> str:
+    # A person copies this into a shell, and the TrackID comes from outside.
+    if is_track_id(track_id):
+        return f"reprint --track-id {track_id}"
+    return f"a reprint of the parcel GLS named {loggable(track_id)!r}, which is no TrackID"
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,12 +161,26 @@ class LabelTarget:
             named: dict[str, object] = {"track_ids": list(created.track_ids), "files": files}
             what = f"the answer cannot be shown ({type(error).__name__})"
             raise LabelsNotSavedError(named, what=what, advice="the saved files and the TrackIDs are in the data") from error
+        missing = expected.missing(created) + self._leftovers(saved)
         if saved.unsaved:
-            raise _not_saved(created, saved, data=shown, missing=expected.missing(created)) from saved.unsaved[0][1]
-        return shown, expected.missing(created)
+            raise _not_saved(created, saved, data=shown, missing=missing) from saved.unsaved[0][1]
+        return shown, missing
+
+    def _leftovers(self, saved: SavedLabels) -> list[str]:
+        """Return in words which files of an earlier run lie beside the new ones."""
+        if self._stem is None or not self._overwrite:
+            return []
+        new = {path.name for path in saved.files}
+        try:
+            old = sorted(name for name in self._taken(self._stem) if name not in new)
+        except OSError:
+            return []  # the parcels exist; a folder that cannot be listed must not hide them
+        return [f"files of an earlier run stay in the folder, do not print them: {', '.join(old)}"] if old else []
 
     def _refuse_taken(self, stem: str) -> None:
+        for name in self._taken(stem):
+            raise FileExistsError(errno.EEXIST, "the file exists", str(self._folder / name))
+
+    def _taken(self, stem: str) -> Iterator[str]:
         taken = re.compile(re.escape(stem) + "-[0-9]+" + _SUFFIXES)
-        for path in self._folder.iterdir():
-            if taken.fullmatch(path.name):
-                raise FileExistsError(errno.EEXIST, "the file exists", str(path))
+        return (path.name for path in self._folder.iterdir() if taken.fullmatch(path.name))

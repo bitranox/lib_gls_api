@@ -11,9 +11,9 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date  # noqa: TC003 - part of the public signatures
 from decimal import Decimal  # noqa: TC003 - part of the public signatures
-from typing import TYPE_CHECKING, Annotated, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, TypeAdapter
 
 from .application import operations as api
 from .application.handover import SendRecord
@@ -39,6 +39,7 @@ from .models.created import CreatedShipment
 from .models.operations import AllowedServices, Cancellation, EndOfDayReport, ValidationReport, WeightUpdate
 from .models.parcelshops import ParcelShop, ParcelShops
 from .models.pickups import PickupConfirmation
+from .models.services import ShopId
 from .models.shipments import ReturnLabels, Shipment
 from .models.tracking import ParcelDetails, ProofOfDelivery, TrackedParcels
 from .shop_stream import ParcelShopStream
@@ -71,7 +72,7 @@ _COUNTRY: TypeAdapter[str] = TypeAdapter(CountryCode)
 _TRACK_ID: TypeAdapter[str] = TypeAdapter(TrackId)
 _CONTACT_ID: TypeAdapter[str] = TypeAdapter(Text20)
 # The shop ID becomes part of the URL, so it holds nothing that could name another path.
-_SHOP_ID: TypeAdapter[str] = TypeAdapter(Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,50}$")])
+_SHOP_ID: TypeAdapter[str] = TypeAdapter(ShopId)
 
 _ONE_MIB = 1024 * 1024
 _MIDDLEWARE = "lib_gls_api"

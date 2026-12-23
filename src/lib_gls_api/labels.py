@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import errno
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .adapters.files import atomic_create, atomic_write
+from .adapters.files import atomic_create, atomic_write, refuse_existing
 
 if TYPE_CHECKING:
     from .models.created import CreatedShipment, PrintedDocument
@@ -63,7 +62,7 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
     targets = _targets(created, folder, stem=stem)
     if not overwrite:
         for target in targets:
-            _refuse_existing(target)
+            refuse_existing(target)
     folder.mkdir(parents=True, exist_ok=True)
     contents = tuple(zip(targets, (document.data for document in created.documents), strict=True))
     if overwrite:
@@ -119,7 +118,7 @@ def save_document(document: PrintedDocument | ProofOfDelivery, path: str | Path,
     """
     target = Path(path)
     if not overwrite:
-        _refuse_existing(target)
+        refuse_existing(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     write = atomic_write if overwrite else atomic_create
     write(target, chunks=(document.data,))
@@ -148,8 +147,3 @@ def _default_stem(created: CreatedShipment) -> str:
     # The TrackID comes from outside, so it must not choose the folder.
     first = next(iter(created.track_ids), "label")
     return _NOT_IN_A_STEM.sub("_", first)[:_LONGEST_STEM]
-
-
-def _refuse_existing(target: Path) -> None:
-    if target.exists() or target.is_symlink():
-        raise FileExistsError(errno.EEXIST, "the file exists", str(target))

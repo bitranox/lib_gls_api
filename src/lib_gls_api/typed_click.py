@@ -17,8 +17,9 @@ type cleanly and are still used directly as ``click.X`` at call sites.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
-from typing import Any, Protocol, TypeAlias, cast
+from typing import TYPE_CHECKING, Any, Protocol, TypeAlias, cast
 
 import rich_click as click
 
@@ -41,6 +42,33 @@ class _RichClickDecorators(Protocol):
 # ``cast`` is type-only; at runtime these forward to rich_click's own decorators,
 # so ``RichOption``/``RichArgument`` behavior is unchanged.
 _click = cast("_RichClickDecorators", click)
+
+
+if TYPE_CHECKING:
+    _NumberType: TypeAlias = click.ParamType[int | float]
+else:
+    _NumberType = click.ParamType  # generic only since click 8.5
+
+
+class _PlainNumber(_NumberType):
+    """A number written with the digits 0 to 9 only: ``int`` and ``float`` also read ``1_0`` as 10."""
+
+    def __init__(self, *, name: str, pattern: str, read: Callable[[str], int | float], rule: str) -> None:
+        self.name = name
+        self._pattern = re.compile(pattern)
+        self._read = read
+        self._rule = rule
+
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> int | float:
+        """Return the number, or report a usage error."""
+        text = str(value)
+        if self._pattern.fullmatch(text) is None:
+            self.fail(f"{text!r} is not {self._rule}", param, ctx)
+        return self._read(text)
+
+
+PLAIN_INT = _PlainNumber(name="integer", pattern=r"-?[0-9]{1,18}", read=int, rule="a whole number")
+PLAIN_FLOAT = _PlainNumber(name="float", pattern=r"-?[0-9]{1,18}(\.[0-9]{1,18})?", read=float, rule="a number such as 48.2")
 
 
 def option(*param_decls: str, **attrs: Any) -> _CommandDecorator:

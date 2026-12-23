@@ -14,7 +14,7 @@ from ..domain.enums import Product
 from ..models.addresses import Place
 from ..models.pickups import PICKUP_PRODUCTS, PickupOrder
 from ..models.shipments import ReturnLabels
-from ..typed_click import argument, option
+from ..typed_click import PLAIN_INT, argument, option
 from .identifiers import identifier, identifier_options
 from .runner import COMMAND, Result, client_of, day_of, json_option, run
 
@@ -195,7 +195,7 @@ def end_of_day(ctx: click.Context, *, day: str, yes: bool, as_json: bool) -> Non
 
 @click.command("pickup", **COMMAND)
 @option("--date", "preferred_date", required=True, metavar="DATE", help="The wished day, YYYY-MM-DD")
-@option("--parcels", type=int, required=True, help="How many parcels")
+@option("--parcels", type=PLAIN_INT, required=True, help="How many parcels")
 @option("--product", type=click.Choice([str(item) for item in PICKUP_PRODUCTS]), default=str(Product.PARCEL), show_default=True)
 @option("--weight", "total_weight", default=None, metavar="KG", help="Weight of all parcels together")
 @option("--hazardous", "hazardous_goods", is_flag=True, default=False, help="The parcels hold hazardous goods")

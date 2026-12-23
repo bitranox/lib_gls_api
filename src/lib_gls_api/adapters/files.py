@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import shutil
 import tempfile
@@ -12,7 +13,17 @@ from typing import TYPE_CHECKING, BinaryIO
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-__all__ = ["atomic_create", "atomic_write"]
+__all__ = ["atomic_create", "atomic_write", "refuse_existing"]
+
+
+def refuse_existing(target: Path) -> None:
+    """Refuse a target that exists before the work for it begins; a link to nowhere exists too.
+
+    Raises:
+        FileExistsError: The target exists.
+    """
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(errno.EEXIST, "the file exists", str(target))
 
 
 def atomic_write(target: Path, *, chunks: Iterable[bytes]) -> None:

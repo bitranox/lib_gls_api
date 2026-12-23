@@ -273,8 +273,13 @@ def _country_code(text: str) -> str:
     return text.upper()
 
 
+def is_track_id(text: str) -> bool:
+    """Return whether ``text`` is what a request accepts as a TrackID."""
+    return _TRACK_ID.fullmatch(text) is not None
+
+
 def _track_id(text: str) -> str:
-    if _TRACK_ID.fullmatch(text) is None:
+    if not is_track_id(text):
         raise ValueError("must be 1 to 8 letters and digits")
     return text
 
