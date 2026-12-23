@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import re
 import urllib.parse
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Self
+from typing import TYPE_CHECKING, Annotated, Self, cast
 
 import httpx2
 from lib_layered_config import Config, Layer, read_config
@@ -28,6 +29,9 @@ from .domain.errors import ConfigurationError, FieldProblem, problem_line
 from .domain.text import first_forbidden, shown_character
 from .domain.timeouts import MAX_TIMEOUT_SECONDS
 from .domain.urls import HTTPS_OR_LOOPBACK_RULE, is_https_or_loopback
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 __all__ = [
     "GlsSettings",
@@ -366,8 +370,12 @@ def get_config(*, profile: str | None = None, start_dir: str | None = None) -> C
 
     Returns:
         The merged configuration.
+
+    Raises:
+        ConfigurationError: No setting comes from a file of the profile. The environment and a
+            ``.env`` apply with every profile, so a mistyped name would reach the system they name.
     """
-    return read_config(
+    config = read_config(
         vendor=__init__conf__.LAYEREDCONF_VENDOR,
         app=__init__conf__.LAYEREDCONF_APP,
         slug=__init__conf__.LAYEREDCONF_SLUG,
@@ -375,6 +383,22 @@ def get_config(*, profile: str | None = None, start_dir: str | None = None) -> C
         default_file=get_default_config_path(),
         start_dir=start_dir,
     )
+    if profile is not None and not any(_from_a_file(config, key) for key in _dotted_keys(config.get("gls", default={}), above="gls")):
+        raise ConfigurationError(f"no setting comes from a configuration file of the profile {profile!r}")
+    return config
+
+
+def _dotted_keys(value: object, *, above: str) -> Iterator[str]:
+    if isinstance(value, Mapping):
+        for key, item in cast("Mapping[str, object]", value).items():
+            yield from _dotted_keys(item, above=f"{above}.{key}")
+    else:
+        yield above
+
+
+def _from_a_file(config: Config, key: str) -> bool:
+    origin = config.origin(key)
+    return origin is not None and origin["layer"] in (Layer.APP, Layer.HOST, Layer.USER)
 
 
 def load_settings(config: Config | None = None) -> GlsSettings:

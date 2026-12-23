@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, BinaryIO
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -24,7 +25,8 @@ def atomic_write(target: Path, *, chunks: Iterable[bytes]) -> None:
     Two writes of one target never mix their bytes; on Windows, a write whose replace meets
     another write's replace of the same target raises ``PermissionError`` and leaves the
     other's complete file in place. A failure leaves the previous target untouched and no
-    temporary file behind.
+    temporary file behind. The content is on the disk before the target carries its name, so a
+    power cut leaves the old file or the new one, never an empty one.
 
     Args:
         target: The file to replace.
@@ -44,6 +46,7 @@ def atomic_write(target: Path, *, chunks: Iterable[bytes]) -> None:
     try:
         _fill(handle, chunks)
         temporary.replace(target)
+        _keep_name(target.parent)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -71,6 +74,7 @@ def atomic_create(target: Path, *, chunks: Iterable[bytes]) -> None:
             raise
         except OSError:
             _copy_into_new(temporary, target)
+        _keep_name(target.parent)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -86,6 +90,26 @@ def _fill(handle: int, chunks: Iterable[bytes]) -> None:
     with os.fdopen(handle, "wb") as out:
         for chunk in chunks:
             out.write(chunk)
+        _to_disk(out)
+
+
+def _to_disk(out: BinaryIO) -> None:
+    out.flush()
+    os.fsync(out.fileno())
+
+
+def _keep_name(folder: Path) -> None:
+    """Write the folder's entries to the disk where the system allows it.
+
+    The file itself is complete by now, so a system that cannot do this (Windows opens no folder)
+    is no failure.
+    """
+    with contextlib.suppress(OSError):
+        handle = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
 
 
 def _copy_into_new(source: Path, target: Path) -> None:
@@ -94,6 +118,7 @@ def _copy_into_new(source: Path, target: Path) -> None:
     try:
         with os.fdopen(handle, "wb") as out, source.open("rb") as data:
             shutil.copyfileobj(data, out)
+            _to_disk(out)
         complete = True
     finally:
         if not complete:

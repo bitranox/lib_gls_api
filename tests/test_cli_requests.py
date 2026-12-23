@@ -186,3 +186,15 @@ def _deploy(folder: Path, server: FakeServer, *, profile: str | None) -> None:
         targets=[Layer.USER],
         profile=profile,
     )
+
+
+def test_a_profile_without_any_file_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # The environment still applies: a mistyped name would reach whatever system it names.
+    with running_server(_reply) as elsewhere:
+        _deploy(tmp_path, elsewhere, profile="staging")
+        for key, value in {"BASE_URL": elsewhere.url, "PATH_PREFIX": PREFIX, "AUTH": "basic", "USERNAME": "u", "PASSWORD": "p"}.items():
+            monkeypatch.setenv(f"LIB_GLS_API___GLS__{key}", value)
+
+        assert main(["--profile", "stagign", "track", "--track-id", "ABCD1234"]) == 2
+        assert elsewhere.requests == []
+        assert "stagign" in capsys.readouterr().err

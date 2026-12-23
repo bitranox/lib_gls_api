@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -48,6 +51,14 @@ class Result:
     no: bool = False
     skipped: Sequence[str] = ()
     warnings: Sequence[str] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class _Failed:
+    """What a command that did not work reports: the error, and what is known all the same."""
+
+    error: dict[str, object]
+    data: object = None
 
 
 class GlsCommand(click.RichCommand):
@@ -106,33 +117,73 @@ def day_of(text: str) -> date:
 def run(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> None:
     """Do the work of a command, print what came of it and leave with its exit code."""
     name = ctx.info_name or ""
+    found = _attempt(ctx, work, as_json=as_json)
+    if isinstance(found, _Failed):
+        _report_failure(name, found, as_json=as_json)
+        ctx.exit(EXIT_ERROR)
+    changed = ctx.meta.get(_OUTCOME) is Outcome.UNKNOWN
     try:
-        result = work()
+        _print_result(name, found, as_json=as_json)
+    except BrokenPipeError as error:
+        if not changed:
+            raise
+        problem = error
+    except OSError as error:
+        problem = error
+    else:
+        ctx.exit(EXIT_NO if found.no else EXIT_YES)
+    _report_unwritten(name, found, problem=problem, changed=changed)
+    ctx.exit(EXIT_ERROR)
+
+
+def _attempt(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> Result | _Failed:
+    try:
+        return work()
     except PartialError as error:
-        failure = _failure(error) | {"outcome": str(error.outcome)}
-        _report_failure(name, failure, data=error.data, as_json=as_json)
+        return _Failed(_failure(error) | {"outcome": str(error.outcome)}, data=error.data)
     except GlsError as error:
-        _report_failure(name, _failure(error), data=None, as_json=as_json)
+        return _Failed(_failure(error))
     except click.UsageError as error:
         if not as_json:
             raise
-        _report_failure(name, {"type": "UsageError", "message": error.format_message()}, data=None, as_json=as_json)
+        return _Failed({"type": "UsageError", "message": error.format_message()})
     except (OSError, ValueError, ConfigError) as error:
         # ConfigError: a configuration file cannot be read. Without a client nothing was sent; with one, a failure that is no GlsError says nothing about GLS.
         outcome = cast("Outcome | None", ctx.meta.get(_OUTCOME, Outcome.NOT_SENT))
         failure = _invalid(error) if isinstance(error, ValidationError) else _failure(error)
         known = {} if outcome is None else {"outcome": str(outcome)}
-        _report_failure(name, failure | known, data=None, as_json=as_json)
-    else:
-        for warning in result.warnings:
-            click.echo(f"warning: {_printable(warning)}", err=True)
-        if as_json:
-            _print_envelope(name, ok=True, data=result.data, skipped=result.skipped, error=None)
-        else:
-            for line in _lines(result.data):
-                click.echo(line)
-        ctx.exit(EXIT_NO if result.no else EXIT_YES)
-    ctx.exit(EXIT_ERROR)
+        return _Failed(failure | known)
+
+
+def _print_result(name: str, result: Result, *, as_json: bool) -> None:
+    for warning in result.warnings:
+        click.echo(f"warning: {_printable(warning)}", err=True)
+    if as_json:
+        _print_envelope(name, ok=True, data=result.data, skipped=result.skipped, error=None)
+        return
+    for line in _lines(result.data):
+        click.echo(line)
+
+
+def _report_unwritten(name: str, result: Result, *, problem: OSError, changed: bool) -> None:
+    """Say on stderr that stdout took no result; after a change at GLS, say what it was."""
+    reason = f"the result cannot be written ({problem.strerror or type(problem).__name__})"
+    # A disk that is full must not lead to a second shipment.
+    lines = [f"error: GLS has answered {name}, do not repeat it: {reason}", *_lines(result.data)] if changed else [f"error: {reason}"]
+    _drop_stdout()
+    with contextlib.suppress(OSError):
+        for line in lines:
+            click.echo(line, err=True)
+
+
+def _drop_stdout() -> None:
+    # Python writes what is still buffered when it exits; that would fail again and change the exit code.
+    with contextlib.suppress(OSError, ValueError):
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(nowhere, sys.stdout.fileno())
+        finally:
+            os.close(nowhere)
 
 
 def _failure(error: Exception) -> dict[str, object]:
@@ -153,12 +204,16 @@ def _invalid(error: ValidationError) -> dict[str, object]:
     return {"type": "RequestValueError", "message": "; ".join(map(str, problems))}
 
 
-def _report_failure(name: str, failure: dict[str, object], *, data: object, as_json: bool) -> None:
+def _report_failure(name: str, failed: _Failed, *, as_json: bool) -> None:
     if as_json:
-        _print_envelope(name, ok=False, data=data, skipped=(), error=failure)
-        return
-    click.echo(f"error: {_printable(str(failure['message']))}", err=True)
-    for line in _lines(data):
+        try:
+            _print_envelope(name, ok=False, data=failed.data, skipped=(), error=failed.error)
+        except OSError:
+            _drop_stdout()
+        else:
+            return
+    click.echo(f"error: {_printable(str(failed.error['message']))}", err=True)
+    for line in _lines(failed.data):
         click.echo(line, err=True)
 
 

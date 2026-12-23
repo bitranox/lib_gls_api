@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import codecs
 import contextlib
 import logging
 import math
@@ -693,18 +694,35 @@ def parse_answer(body: bytes, *, at: str = "<answer>") -> object:
 
     Raises:
         AnswerFormatError: The text is no JSON, or would take far more memory than its size.
+
+    A byte that is no UTF-8 and half of a surrogate pair read as U+FFFD: they stand in a name or a
+    message, and refusing them would lose the TrackIDs beside them.
     """
     # A brace inside a text counts too; no answer of GLS has that many.
     if body.count(b"{") > _FREE_OBJECTS + len(body) // _BYTES_PER_OBJECT:
         problem = "holds more objects than an answer of its size can have"
     else:
         try:
-            return read_json(body)
+            return _read_repaired(body)
         except ValueError:
             problem = "is not JSON"
         except MemoryError:
             problem = _NO_MEMORY
     raise AnswerFormatError([FieldProblem(field=at, message=problem)])
+
+
+#: Group 1 is half of a pair; an escaped backslash and a whole pair are matched so that neither
+#: is taken apart.
+_SURROGATE = re.compile(r"\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|(\\u[dD][89a-fA-F][0-9a-fA-F]{2})")
+
+
+def _read_repaired(body: bytes) -> object:
+    try:
+        return read_json(body)
+    except ValueError:
+        pass
+    text = body.removeprefix(codecs.BOM_UTF8).decode("utf-8", errors="replace")
+    return read_json(_SURROGATE.sub(lambda found: "\\ufffd" if found[1] else found[0], text).encode("utf-8"))
 
 
 def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:

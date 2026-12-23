@@ -29,7 +29,8 @@ stands for `~/.config`.
 `lib-gls-api --profile test ...` reads the files in the subfolder `profile/test/` of each of these
 folders, such as `~/.config/lib_gls_api/profile/test/config.toml`, **instead of** the files above. The
 bundled defaults, a `.env` found from the working directory and the environment apply as always.
-A profile without files is no error: its keys are just not set.
+A profile none of whose files sets a key that takes effect is refused, so that a mistyped name
+does not reach the system the environment names.
 
 ## Required
 

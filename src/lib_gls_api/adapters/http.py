@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import io
 import tempfile
+from dataclasses import replace
 from typing import TYPE_CHECKING, BinaryIO, Protocol, TypeVar, cast
 
 import httpx2
@@ -195,6 +196,7 @@ class HttpxSender:
         if self._closed:
             raise _unsendable("the client is closed")
         extensions = {"trace": _asking_before_the_first_byte(handover)}
+        refusals: list[RawResponse] = []
 
         def work() -> _T:
             # Leaving the block closes the connection when the body was not read to its end.
@@ -204,7 +206,9 @@ class HttpxSender:
                 pieces = _until(handover, response.iter_bytes())
                 if response.is_success:
                     return receiver.receive(response, pieces)
-                return receiver.refused(RawResponse(status=response.status_code, headers=_headers(response), body=_error_body(pieces)))
+                refusal = RawResponse(status=response.status_code, headers=_headers(response), body=b"")
+                refusals.append(refusal)
+                return receiver.refused(replace(refusal, body=_error_body(pieces)))
 
         try:
             return call_with_deadline(lambda: _telling_what_was_not_sent(work, handover), timeout=limits.timeout, discard=receiver.discard)
@@ -213,6 +217,9 @@ class HttpxSender:
         except TimeoutError:
             # Before the question whether it was sent: the answer is final only after this.
             handover.abandon()
+            if refusals:
+                # GLS has answered; only the body, which rarely says more than the headers, is late.
+                return receiver.refused(refusals[0])
             failure = _too_late(limits.timeout) if handover.sent else _not_connected(limits.timeout)
         except httpx2.RequestError as exc:
             failure = _failure(exc, timeout=limits.timeout, sent=handover.sent)

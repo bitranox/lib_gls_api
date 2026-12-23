@@ -88,10 +88,12 @@ class Hangup:
 
 @dataclass(frozen=True)
 class Trickle:
-    """Answer 200 and then send the body one byte every ``interval`` seconds."""
+    """Answer with ``status`` and then send the body one byte every ``interval`` seconds."""
 
     interval: float = 0.05
     length: int = 2000
+    status: int = 200
+    headers: dict[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True)
@@ -257,7 +259,9 @@ class _Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def _trickle(self, behaviour: Trickle) -> None:
-        self.send_response(200)
+        self.send_response(behaviour.status)
+        for name, value in behaviour.headers.items():
+            self.send_header(name, value)
         self.send_header("content-length", str(behaviour.length))
         self.end_headers()
         for _ in range(behaviour.length):
