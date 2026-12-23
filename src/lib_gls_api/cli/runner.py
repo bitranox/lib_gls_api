@@ -15,9 +15,9 @@ from pydantic import TypeAdapter, ValidationError
 
 from ..commands.partial import PartialError
 from ..composition import create_client
-from ..domain.errors import FieldProblem, GlsError, Outcome, RequestValueError, problem_line
+from ..domain.errors import FieldProblem, GlsError, Outcome, RequestValueError
 from ..domain.text import printable
-from ..models._base import RequestDate
+from ..models._base import RequestDate, problems_of
 from ..typed_click import option
 from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, EXIT_YES, CliContext
 
@@ -199,10 +199,7 @@ def _failure(error: Exception) -> dict[str, object]:
 
 
 def _invalid(error: ValidationError) -> dict[str, object]:
-    # str(error) would repeat the values; name each field and what is wrong with it instead.
-    lines = error.errors(include_url=False, include_input=False, include_context=False)
-    problems = [problem_line(line["loc"], message=line["msg"], empty="<request>") for line in lines]
-    return {"type": "RequestValueError", "message": "; ".join(map(str, problems))}
+    return {"type": "RequestValueError", "message": "; ".join(map(str, problems_of(error, empty="<request>")))}
 
 
 def _report_failure(name: str, failed: _Failed, *, as_json: bool) -> None:

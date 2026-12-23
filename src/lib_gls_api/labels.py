@@ -13,11 +13,22 @@ if TYPE_CHECKING:
     from .models.created import CreatedShipment, PrintedDocument
     from .models.tracking import ProofOfDelivery
 
-__all__ = ["SavedLabels", "save_document", "save_labels", "save_what_can_be_saved"]
+__all__ = ["STEM_RULE", "SavedLabels", "is_plain_stem", "save_document", "save_labels", "save_what_can_be_saved"]
 
+STEM_RULE = "must be 1 to 100 letters, digits, '_' or '-'"
 _STEM = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _NOT_IN_A_STEM = re.compile(r"[^A-Za-z0-9_-]")
 _LONGEST_STEM = 100
+
+
+def is_plain_stem(stem: str) -> bool:
+    """Return whether label files may be named after ``stem``; ``STEM_RULE`` says what is wrong.
+
+    Examples:
+        >>> is_plain_stem("ORDER-1"), is_plain_stem("../label")
+        (True, False)
+    """
+    return _STEM.fullmatch(stem) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,8 +65,8 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
         OSError: A file cannot be written. The files already made are removed again; with
             ``overwrite`` they stay.
     """
-    if stem is not None and _STEM.fullmatch(stem) is None:
-        raise ValueError("stem must be 1 to 100 letters, digits, '_' or '-'")
+    if stem is not None and not is_plain_stem(stem):
+        raise ValueError(f"stem {STEM_RULE}")
     if not created.documents:
         return ()
     folder = Path(directory)

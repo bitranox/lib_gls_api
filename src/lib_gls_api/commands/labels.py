@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING
 
 from ..domain.errors import FieldProblem, Outcome, RequestValueError
 from ..domain.text import loggable
-from ..labels import SavedLabels, save_what_can_be_saved
+from ..labels import STEM_RULE, SavedLabels, is_plain_stem, save_what_can_be_saved
 from ..models._base import is_track_id
+from ..models.created import FILE_SUFFIXES
 from ..models.services import PickAndReturnService, PickAndShipService
 from ..models.shipments import ReturnLabels
 from .partial import PartialError
@@ -24,9 +25,6 @@ if TYPE_CHECKING:
     from .requests import ShipRequest
 
 __all__ = ["Expected", "LabelTarget", "LabelsNotSavedError", "shown_shipment"]
-
-_STEM = re.compile(r"[A-Za-z0-9_-]{1,100}")
-_SUFFIXES = r"\.(pdf|png|zpl|bin)"
 
 
 class LabelsNotSavedError(PartialError):
@@ -127,8 +125,8 @@ class LabelTarget:
             FileExistsError: A file of this stem exists.
             OSError: The folder cannot be written.
         """
-        if stem is not None and _STEM.fullmatch(stem) is None:
-            problem = FieldProblem(field="stem", message="must be 1 to 100 letters, digits, '_' or '-'")
+        if stem is not None and not is_plain_stem(stem):
+            problem = FieldProblem(field="stem", message=STEM_RULE)
             raise RequestValueError(operation, problems=[problem])
         self._folder = Path(directory)
         self._stem = stem
@@ -182,5 +180,5 @@ class LabelTarget:
             raise FileExistsError(errno.EEXIST, "the file exists", str(self._folder / name))
 
     def _taken(self, stem: str) -> Iterator[str]:
-        taken = re.compile(re.escape(stem) + "-[0-9]+" + _SUFFIXES)
+        taken = re.compile(re.escape(stem) + "-[0-9]+(" + "|".join(map(re.escape, FILE_SUFFIXES)) + ")")
         return (path.name for path in self._folder.iterdir() if taken.fullmatch(path.name))

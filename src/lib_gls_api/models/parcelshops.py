@@ -30,11 +30,11 @@ from .addresses import AddressPart, AddressRecord
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-__all__ = ["AddressSearch", "ClosedPeriod", "LocationSearch", "OpeningDay", "ParcelShop", "ParcelShops", "ShopFilter", "TimeSpan"]
+__all__ = ["DEFAULT_KM", "AddressSearch", "ClosedPeriod", "LocationSearch", "OpeningDay", "ParcelShop", "ParcelShops", "ShopFilter", "TimeSpan"]
 
 _FARTHEST_KM = 50
 _MOST_SHOPS = 100
-_DEFAULT_KM = 30
+DEFAULT_KM = 30
 _WHOLE_NUMBER = re.compile(r"-?[0-9]{1,12}")
 _HOUR = 3_600_000
 _DAY = 24 * _HOUR
@@ -84,7 +84,7 @@ class LocationSearch(_Search):
 
     latitude: Annotated[float, Field(strict=True, ge=-90, le=90, allow_inf_nan=False)] = Field(serialization_alias="Latitude")
     longitude: Annotated[float, Field(strict=True, ge=-180, le=180, allow_inf_nan=False)] = Field(serialization_alias="Longitude")
-    filter: ShopFilter = ShopFilter(distance_km=_DEFAULT_KM)
+    filter: ShopFilter = ShopFilter(distance_km=DEFAULT_KM)
 
     @field_validator("filter")
     @classmethod

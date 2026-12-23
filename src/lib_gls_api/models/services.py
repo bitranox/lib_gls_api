@@ -25,6 +25,7 @@ from ._base import (
     Text121,
     Text160,
     Text255,
+    as_fields,
     checked_text,
     known_or_text,
 )
@@ -250,9 +251,9 @@ class IdentService(_Service):
 
     def wire(self) -> dict[str, object]:
         """Return the service with the nationality as an object of its own."""
-        inner = RequestModel.wire(self)
+        inner = as_fields(super().wire()[self.wire_key])
         inner.pop("nationality")
-        return {self.wire_key: {"ServiceName": self.service_name.value, **inner, "Nationality": {"CountryCode": self.nationality}}}
+        return {self.wire_key: {**inner, "Nationality": {"CountryCode": self.nationality}}}
 
 
 class PickAndShipService(_Service):

@@ -90,6 +90,7 @@ __all__ = [
     "model_fields",
     "parse_answer",
     "plain_number",
+    "problems_of",
     "read_answer",
     "read_value",
     "report_unread",
@@ -149,9 +150,24 @@ def from_caller(operation: str, build: Callable[[], _T], *, name: str) -> _T:
     try:
         return build()
     except ValidationError as error:
-        lines = error.errors(include_url=False, include_input=False, include_context=False)
+        problems = problems_of(error, empty=name)
     # Raised outside the handler: the cause would keep the values.
-    raise RequestValueError(operation, problems=[problem_line(line["loc"], message=line["msg"], empty=name) for line in lines])
+    raise RequestValueError(operation, problems=problems)
+
+
+def problems_of(error: ValidationError, *, empty: str, at: Sequence[str | int] = ()) -> list[FieldProblem]:
+    """Return what is wrong with each field, without its value: ``str(error)`` would repeat it.
+
+    Args:
+        error: The refusal of a model.
+        empty: Names the whole input, for a problem no field has.
+        at: Where the checked value stands in the input.
+
+    Returns:
+        One problem per field.
+    """
+    lines = error.errors(include_url=False, include_input=False, include_context=False)
+    return [problem_line((*at, *line["loc"]), message=line["msg"], empty=empty) for line in lines]
 
 
 def wire_value(value: object) -> object:
@@ -697,7 +713,7 @@ def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = (), u
     try:
         return kind.model_validate(value, context=counted)
     except ValidationError as error:
-        problems = [problem_line((*at, *line["loc"]), message=line["msg"], empty="<answer>") for line in error.errors(include_url=False, include_input=False)]
+        problems = problems_of(error, empty="<answer>", at=at)
     except (ArithmeticError, RecursionError) as error:
         problems = [problem_line(at, message=f"cannot be read ({type(error).__name__})", empty="<answer>")]
     except MemoryError:

@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Self, cast
@@ -332,29 +333,36 @@ def _one_of(key: str, *, given: tuple[object, object]) -> list[FieldProblem]:
 def _secret(key: str, value: SecretStr | None, path: Path | None) -> str:
     if value is not None:
         return value.get_secret_value()
-    text, problem = _secret_from(path) if path is not None else ("", "is not set")
-    if problem:
+    text = _secret_from(path) if path is not None else _Unusable("is not set")
+    if isinstance(text, _Unusable):
         # No file content and no path: the message ends up in logs.
-        raise ConfigurationError("the [gls] configuration is not complete", problems=[FieldProblem(field=f"gls.{key}_file", message=problem)])
+        raise ConfigurationError("the [gls] configuration is not complete", problems=[FieldProblem(field=f"gls.{key}_file", message=text.problem)])
     return text
 
 
-def _secret_from(path: Path) -> tuple[str, str]:
-    """Return the secret in ``path`` and what is wrong with the file (one of the two is empty)."""
+@dataclass(frozen=True, slots=True)
+class _Unusable:
+    """What is wrong with a secret file."""
+
+    problem: str
+
+
+def _secret_from(path: Path) -> str | _Unusable:
+    """Return the secret in ``path``, or what is wrong with the file."""
     try:
         with path.open("rb") as file:
             content = file.read(_MAX_SECRET_FILE_BYTES + 1)
     except OSError as error:
-        return "", f"cannot be read ({type(error).__name__})"
+        return _Unusable(f"cannot be read ({type(error).__name__})")
     if len(content) > _MAX_SECRET_FILE_BYTES:
-        return "", "is larger than 64 KiB"
+        return _Unusable("is larger than 64 KiB")
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return "", "is not UTF-8 text"
+        return _Unusable("is not UTF-8 text")
     # Byte-exact but for the line ending an editor adds: a blank at the end can belong to a secret.
     text = text.removesuffix("\n").removesuffix("\r")
-    return (text, "") if text else ("", "is empty")
+    return text or _Unusable("is empty")
 
 
 def get_default_config_path() -> Path:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from .adapters.auth import BasicAuthenticator, OAuthAuthenticator, TokenEndpoint
@@ -109,7 +109,7 @@ def _transport(settings: GlsSettings, *, sender: HttpSender, authenticator: Auth
 
 def _retry_policy(http: HttpSettings, *, jitter: Callable[[], float] | None) -> RetryPolicy:
     policy = RetryPolicy(max_retries=http.max_retries, backoff_base=http.backoff_base, backoff_cap=http.backoff_cap)
-    return policy if jitter is None else RetryPolicy(max_retries=http.max_retries, backoff_base=http.backoff_base, backoff_cap=http.backoff_cap, jitter=jitter)
+    return policy if jitter is None else replace(policy, jitter=jitter)
 
 
 def _token_endpoint(settings: GlsSettings) -> TokenEndpoint:

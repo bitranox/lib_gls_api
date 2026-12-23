@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 __all__ = [
+    "FILE_SUFFIXES",
     "Barcodes",
     "BeneluxData",
     "CreatedShipment",
@@ -44,6 +45,9 @@ _A = TypeVar("_A", bound=AnswerModel)
 _OptionalFlag = Annotated[bool | None, Lenient]
 
 
+FILE_SUFFIXES = (".pdf", ".png", ".zpl", ".bin")
+
+
 def file_suffix(data: bytes) -> str:
     """Return the file name ending that fits the content.
 
@@ -53,7 +57,7 @@ def file_suffix(data: bytes) -> str:
         data: The file.
 
     Returns:
-        ``.pdf``, ``.png``, ``.zpl`` or ``.bin``.
+        One of ``FILE_SUFFIXES``.
 
     Examples:
         >>> file_suffix(b"%PDF-1.4"), file_suffix(b" ^XA^XZ"), file_suffix(b"?")

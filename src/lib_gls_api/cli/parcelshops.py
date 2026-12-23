@@ -11,7 +11,7 @@ import rich_click as click
 from ..adapters.files import atomic_create, atomic_write, refuse_existing
 from ..domain.enums import ParcelShopType
 from ..domain.errors import NotFoundError
-from ..models.parcelshops import AddressSearch, LocationSearch
+from ..models.parcelshops import DEFAULT_KM, AddressSearch, LocationSearch
 from ..typed_click import PLAIN_FLOAT, PLAIN_INT, argument, option
 from .context import CLICK_CONTEXT_SETTINGS
 from .runner import COMMAND, Result, client_of, json_option, run
@@ -130,7 +130,7 @@ def near(ctx: click.Context, *, as_json: bool, **given: object) -> None:
     """Show the parcel shops near a point; without --distance those within 30 km."""
 
     def work() -> Result:
-        given["distance_km"] = given["distance_km"] if given["distance_km"] is not None else 30
+        given["distance_km"] = given["distance_km"] if given["distance_km"] is not None else DEFAULT_KM
         search = LocationSearch.model_validate(_search_fields(given))
         with client_of(ctx, changes=False) as client:
             found = client.parcel_shops_near_location(search)
