@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .adapters.files import atomic_write
+from .adapters.files import atomic_create, atomic_write
 
 if TYPE_CHECKING:
     from .models.created import CreatedShipment, PrintedDocument
@@ -52,8 +52,12 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
         for target in targets:
             _refuse_existing(target)
     folder.mkdir(parents=True, exist_ok=True)
-    for target, document in zip(targets, created.documents, strict=True):
-        atomic_write(target, chunks=(document.data,), suffix=_TEMPORARY)
+    contents = tuple(zip(targets, (document.data for document in created.documents), strict=True))
+    if overwrite:
+        for target, data in contents:
+            atomic_write(target, chunks=(data,), suffix=_TEMPORARY)
+    else:
+        _create_all(contents)
     return targets
 
 
@@ -76,8 +80,22 @@ def save_document(document: PrintedDocument | ProofOfDelivery, path: str | Path,
     if not overwrite:
         _refuse_existing(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(target, chunks=(document.data,), suffix=_TEMPORARY)
+    write = atomic_write if overwrite else atomic_create
+    write(target, chunks=(document.data,), suffix=_TEMPORARY)
     return target
+
+
+def _create_all(contents: tuple[tuple[Path, bytes], ...]) -> None:
+    """Create every file, or none: one that appeared meanwhile takes back those already made."""
+    made: list[Path] = []
+    try:
+        for target, data in contents:
+            atomic_create(target, chunks=(data,), suffix=_TEMPORARY)
+            made.append(target)
+    except OSError:
+        for target in made:
+            target.unlink(missing_ok=True)
+        raise
 
 
 def _default_stem(created: CreatedShipment) -> str:

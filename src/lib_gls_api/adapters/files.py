@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -10,7 +11,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-__all__ = ["atomic_write"]
+__all__ = ["atomic_create", "atomic_write"]
 
 
 def atomic_write(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
@@ -44,17 +45,70 @@ def atomic_write(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
         >>> sorted(path.name for path in folder.iterdir())
         ['a.txt']
     """
-    # mkstemp: O_CREAT | O_EXCL (O_NOFOLLOW where the OS has it), binary, mode 0600, a random
-    # name; each write, also of one target from two threads, writes its own file.
-    handle, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=suffix)
-    temporary = Path(name)
-    written = 0
+    temporary, handle = _temporary(target, suffix=suffix)
     try:
-        with os.fdopen(handle, "wb") as out:
-            for chunk in chunks:
-                out.write(chunk)
-                written += len(chunk)
+        written = _fill(handle, chunks)
         temporary.replace(target)
     finally:
         temporary.unlink(missing_ok=True)
     return written
+
+
+def atomic_create(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
+    """Like :func:`atomic_write`, but never over an existing file, also one that appears meanwhile.
+
+    The temporary file is published with a hard link, which fails when the target exists. A file
+    system without hard links gets the target created exclusively and copied into.
+
+    Args:
+        target: The file to create.
+        chunks: The content.
+        suffix: The temporary file's name ending.
+
+    Returns:
+        The number of bytes written.
+
+    Raises:
+        FileExistsError: The target exists.
+        OSError: The folder cannot be written, or reading ``chunks`` failed.
+    """
+    temporary, handle = _temporary(target, suffix=suffix)
+    try:
+        written = _fill(handle, chunks)
+        try:
+            os.link(temporary, target)
+        except FileExistsError:
+            raise
+        except OSError:
+            _copy_into_new(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return written
+
+
+def _temporary(target: Path, *, suffix: str) -> tuple[Path, int]:
+    # mkstemp: O_CREAT | O_EXCL (O_NOFOLLOW where the OS has it), binary, mode 0600, a random
+    # name; each write, also of one target from two threads, writes its own file.
+    handle, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=suffix)
+    return Path(name), handle
+
+
+def _fill(handle: int, chunks: Iterable[bytes]) -> int:
+    written = 0
+    with os.fdopen(handle, "wb") as out:
+        for chunk in chunks:
+            out.write(chunk)
+            written += len(chunk)
+    return written
+
+
+def _copy_into_new(source: Path, target: Path) -> None:
+    handle = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    complete = False
+    try:
+        with os.fdopen(handle, "wb") as out, source.open("rb") as data:
+            shutil.copyfileobj(data, out)
+        complete = True
+    finally:
+        if not complete:
+            target.unlink(missing_ok=True)

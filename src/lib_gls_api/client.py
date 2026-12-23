@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from .application import operations as api
 from .builders import parcel_shipment
 from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestValueError, UnreadableAnswerError
+from .domain.text import loggable
 from .models._base import (
     AnswerFormatError,
     CountryCode,
@@ -288,7 +289,7 @@ class GlsClient:
         except AnswerFormatError as error:
             problems = error.problems
         else:
-            _logger.info("%s: HTTP %d. TrackIDs: %s", name, answer.status, ", ".join(track_ids(found)) or "none")
+            _logger.info("%s: HTTP %d. TrackIDs: %s", name, answer.status, ", ".join(map(loggable, track_ids(found))) or "none")
             return found
         _logger.warning(
             "%s: HTTP %d, but the answer cannot be read, outcome completed. References: %s",

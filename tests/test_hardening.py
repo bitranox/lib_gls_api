@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import errno
+import logging
 from typing import TYPE_CHECKING
 
 import pytest
+from fake_gls import answer, make_settings, running_server
 
+from lib_gls_api import Address, CreatedShipment, ParcelData, PrintedDocument, create_client, save_document, save_labels
 from lib_gls_api.adapters.answers import read_refusal
 from lib_gls_api.adapters.http import HttpxSender, ssl_context
 from lib_gls_api.application.operations import ExchangeLimits, HttpMethod, HttpRequest, RawResponse
 from lib_gls_api.config import get_config, load_settings
 from lib_gls_api.domain.errors import ConfigurationError
 from lib_gls_api.models.addresses import AddressRecord
-from tests.fake_gls import answer, running_server
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -93,3 +96,47 @@ def test_a_dotenv_cannot_send_a_local_file_to_a_destination_of_its_choice(tmp_pa
     with pytest.raises(ConfigurationError) as caught:
         load_settings(get_config(start_dir=str(folder)))
     assert [problem.field for problem in caught.value.problems] == ["gls.base_url"]
+
+
+def test_a_track_id_from_outside_cannot_write_log_lines(caplog: pytest.LogCaptureFixture) -> None:
+    body = {"CreatedShipment": {"ParcelData": [{"TrackID": "A\nERROR forged\x1b[31m" + "x" * 500}]}}
+    with running_server([answer(body)]) as server, caplog.at_level(logging.INFO, logger="lib_gls_api"), create_client(make_settings(server)) as client:
+        client.ship(Address(name1="Erika Example", street="Sample Street 1", zip_code="1010", city="Vienna", country_code="AT"), weights=[1], reference="R")
+
+    (line,) = [record.getMessage() for record in caplog.records if record.levelno >= logging.INFO]
+    assert "\n" not in line
+    assert "\x1b" not in line
+    assert len(line) < 200
+
+
+def _sees_nothing(_target: Path) -> None:
+    return None
+
+
+@pytest.mark.parametrize("save", ["labels", "document"])
+def test_a_file_that_appears_after_the_check_is_not_replaced(save: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The check before writing cannot see a file another program creates right after it.
+    target = tmp_path / "ABCD1234-1.pdf"
+    target.write_bytes(b"theirs")
+    monkeypatch.setattr("lib_gls_api.labels._refuse_existing", _sees_nothing)
+    document = PrintedDocument(data=b"%PDF ours")
+    created = CreatedShipment(parcels=(ParcelData.model_validate({"TrackID": "ABCD1234"}),), documents=(document,))
+
+    with pytest.raises(FileExistsError):
+        save_labels(created, tmp_path) if save == "labels" else save_document(document, target)
+
+    assert target.read_bytes() == b"theirs"
+    assert [path.name for path in tmp_path.iterdir()] == [target.name]
+
+
+def test_a_folder_without_hard_links_still_never_replaces(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_links(*_: object) -> None:
+        raise OSError(errno.EPERM, "links are not supported")
+
+    monkeypatch.setattr("os.link", no_links)
+    document = PrintedDocument(data=b"%PDF ours")
+    assert save_document(document, tmp_path / "a.pdf").read_bytes() == b"%PDF ours"
+    monkeypatch.setattr("lib_gls_api.labels._refuse_existing", _sees_nothing)
+    with pytest.raises(FileExistsError):
+        save_document(document, tmp_path / "a.pdf")
+    assert [path.name for path in tmp_path.iterdir()] == ["a.pdf"]

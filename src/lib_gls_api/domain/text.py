@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 
-__all__ = ["FORBIDDEN_CHARACTERS", "clean_text", "first_forbidden", "shown_character"]
+__all__ = ["FORBIDDEN_CHARACTERS", "clean_text", "first_forbidden", "loggable", "shown_character"]
 
 #: The characters GLS refuses in a text field, and the backslash, which its documentation leaves
 #: unclear and no real address needs. Control characters are refused on top of these.
@@ -48,6 +48,22 @@ def shown_character(char: str) -> str:
         ("';'", 'U+000A')
     """
     return f"'{char}'" if char.isprintable() else f"U+{ord(char):04X}"
+
+
+def loggable(text: str) -> str:
+    """Return text from outside fit for a log line: printable and short.
+
+    Args:
+        text: A value GLS sent.
+
+    Returns:
+        At most 40 characters; what does not print is a ``?``.
+
+    Examples:
+        >>> loggable("ABCD1234"), loggable("A\\nB")
+        ('ABCD1234', 'A?B')
+    """
+    return "".join(char if char.isprintable() else "?" for char in text[:40])
 
 
 def clean_text(text: str, *, replacement: str = " ") -> str:

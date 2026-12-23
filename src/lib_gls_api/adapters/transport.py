@@ -31,6 +31,7 @@ from ..domain.errors import (
     UnreadableAnswerError,
 )
 from ..domain.refusals import refusal_error
+from ..domain.text import loggable
 from .answers import read_refusal
 from .call_budget import call_budget
 
@@ -270,7 +271,7 @@ def _log_failed_write(request: OperationRequest, error: GlsError) -> None:
     said = [type(error).__name__]
     if isinstance(error, (ApiError, OutcomeUnknownError)):
         said += [f"HTTP {error.status}"] if error.status is not None else []
-        said += [str(error.code)] if error.code is not None else []
+        said += [loggable(str(error.code))] if error.code is not None else []
     level = logging.INFO if error.outcome is Outcome.REFUSED else logging.WARNING
     _logger.log(level, "%s: %s, outcome %s. References: %s", request.spec.name, ", ".join(said), error.outcome, _named(request))
 
