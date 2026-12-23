@@ -8,11 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from live_report import add_what_gls_sent
 
 from lib_gls_api.config import get_config
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator
 
 #: Which platforms each ``os_*`` marker lets a test run on. Registering a marker in pyproject only
 #: silences pytest's unknown-marker warning; without this table a marked test runs everywhere.
@@ -28,6 +29,17 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     for name, runs_on in _PLATFORM_MARKERS.items():
         if item.get_closest_marker(name) is not None and not runs_on(sys.platform):
             pytest.skip(f"marked {name}; this is {sys.platform}")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item: pytest.Item) -> Generator[None, object, object]:
+    """Let a failed live test show what GLS sent."""
+    try:
+        return (yield)
+    except Exception as error:
+        if item.get_closest_marker("integration") is not None:
+            add_what_gls_sent(error)
+        raise
 
 
 #: Every variable that names a place lib_layered_config reads a layer from.

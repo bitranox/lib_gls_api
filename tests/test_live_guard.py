@@ -6,6 +6,7 @@ Pytest itself runs in a child process here, because the rules are about how it r
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,12 +78,16 @@ def test_a_live_run_with_an_unusable_address_fails(base_url: dict[str, str], tmp
     done = _pytest(str(_HERE / "test_live.py"), "-m", "integration", "-n0", "--no-cov", cwd=tmp_path, LIB_GLS_API_LIVE="1", **roots, **base_url)
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert "3 errors" in done.stdout
+    # Every live test stops at the guard, however many there are.
+    collected = re.search(r"collected ([1-9][0-9]*) items", done.stdout)
+    assert collected is not None, done.stdout
+    assert re.search(rf"= {collected[1]} errors in ", done.stdout), done.stdout
     assert "does not name a sandbox or test system" in done.stdout
 
 
 def test_only_an_integration_test_sees_the_configuration_of_the_machine(tmp_path: Path) -> None:
-    shutil.copy(_HERE / "conftest.py", tmp_path / "conftest.py")
+    for name in ("conftest.py", "live_report.py"):
+        shutil.copy(_HERE / name, tmp_path / name)
     (tmp_path / "test_probe.py").write_text(_PROBE, encoding="utf-8")
 
     done = _pytest("test_probe.py", cwd=tmp_path, LIB_GLS_API___GLS__CONTACT_ID="from-the-machine", XDG_CONFIG_HOME=str(tmp_path))
