@@ -70,7 +70,7 @@ pytestmark = pytest.mark.os_agnostic
 WRITES = [spec for spec in OPERATIONS if not spec.repeatable]
 READS = [spec for spec in OPERATIONS if spec.repeatable]
 #: Ends an exchange with a server that never answers; everything else gets the roomy default.
-SHORT = {"request_timeout": 0.5}
+SHORT = {"request_timeout": 2.0}
 MARK = "Erika-Marker"
 
 each_write = pytest.mark.parametrize("spec", WRITES, ids=lambda spec: spec.name)
@@ -482,7 +482,7 @@ def test_a_download_has_its_own_limits() -> None:
 
 @pytest.mark.parametrize(("behaviour", "kind"), [(Trickle(), RequestTimeoutError), (refusal("INVALID_FIELD_VALUE"), ApiError)], ids=["trickle", "refused"])
 def test_a_failed_download_raises_before_the_block(behaviour: Behaviour, kind: type[GlsError]) -> None:
-    with running_server([behaviour]) as server, pytest.raises(kind), _transport(server, http={"shop_list_timeout": 0.5}).download(_request(OPEN_PARCEL_SHOPS)):
+    with running_server([behaviour]) as server, pytest.raises(kind), _transport(server, http={"shop_list_timeout": 2.0}).download(_request(OPEN_PARCEL_SHOPS)):
         pytest.fail("the block must not run")
 
 
@@ -497,6 +497,36 @@ def test_nothing_stays_open_after_calls_downloads_and_failures() -> None:
             transport.call(_request(CREATE_SHIPMENT))
 
     assert unclosed_sockets(use) == []
+
+
+@pytest.mark.parametrize(
+    ("behaviour", "spec", "level", "outcome"),
+    [
+        (refusal(None, status=401), CREATE_SHIPMENT, "INFO", "refused"),
+        (refusal("INVALID_FIELD_VALUE", MARK, message=MARK), CREATE_SHIPMENT, "INFO", "refused"),
+        (refusal(None, status=500), CREATE_SHIPMENT, "WARNING", "unknown"),
+        (Hangup(), CREATE_SHIPMENT, "WARNING", "unknown"),
+        (refusal("COULD_NOT_TRANSMIT"), END_OF_DAY, "WARNING", "unknown"),
+        (Reply(body=b"x" * 5000), CREATE_SHIPMENT, "WARNING", "completed"),
+        (None, CREATE_SHIPMENT, "WARNING", "not_sent"),
+    ],
+    ids=["401", "400", "500", "hangup", "end-of-day", "oversized", "unreachable"],
+)
+def test_a_failed_write_closes_with_one_line(
+    behaviour: Behaviour | None, spec: OperationSpec, level: str, outcome: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    http = {"max_answer_bytes": 1024, "max_retries": 0}
+    with caplog.at_level(logging.DEBUG, logger="lib_gls_api"), running_server([behaviour or Hangup()]) as server:
+        transport = _transport(server if behaviour else f"http://127.0.0.1:{refusing_port()}", http=http)
+        _fails(transport, spec)
+        transport.close()
+    ours = [record for record in caplog.records if record.name == "lib_gls_api" and record.levelno >= logging.INFO]
+    assert [record.levelname for record in ours] == [level]
+    line = ours[0].getMessage()
+    assert line.startswith(spec.name)
+    assert f"outcome {outcome}" in line
+    assert "ORDER-1" in line
+    assert MARK not in line
 
 
 # --- logging and construction ------------------------------------------------------------------
@@ -515,7 +545,7 @@ def test_the_log_names_operations_and_hides_everything_else(caplog: pytest.LogCa
         transport.call(_request(CREATE_SHIPMENT))
         _fails(transport, CREATE_SHIPMENT)
     ours = [record for record in caplog.records if record.name.startswith("lib_gls_api")]
-    assert [record.levelname for record in ours if record.levelno >= logging.INFO] == ["WARNING", "INFO", "WARNING"]
+    assert [record.levelname for record in ours if record.levelno >= logging.INFO] == ["WARNING", "WARNING"]
     text = "\n".join(record.getMessage() for record in ours)
     assert "create_shipment" in text
     assert "ORDER-1" in ours[-1].getMessage()

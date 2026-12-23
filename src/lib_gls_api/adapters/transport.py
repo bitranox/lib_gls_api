@@ -154,12 +154,18 @@ class ShipItTransport:
             The answer, its status between 200 and 299.
 
         Raises:
-            GlsError: There is no such answer. For a write, ``outcome`` says what is known.
+            GlsError: There is no such answer. For a write, ``outcome`` says what is known, and one
+                log line repeats it.
             ValueError: A path value is empty or a dot segment.
         """
         send = self._sender.send
         call = _Call(request, url=_url(self.endpoint, request), exchange=lambda sent, own: send(sent, limits=own), limits=self._policy.limits)
-        return self._run(call)
+        try:
+            return self._run(call)
+        except GlsError as error:
+            if not request.spec.repeatable:
+                _log_failed_write(request, error)
+            raise
 
     @contextlib.contextmanager
     def download(self, request: OperationRequest) -> Generator[Iterable[bytes]]:
@@ -234,8 +240,6 @@ class ShipItTransport:
             raise
         _logger.debug("%s: HTTP %d after %.3f seconds, %d bytes", request.spec.name, answer.status, self._clock.monotonic() - started, len(answer.body))
         if answer.succeeded:
-            if write:
-                _logger.info("%s: HTTP %d", request.spec.name, answer.status)
             return answer
         return _refused_write(request, answer) if write else _refused_read(request, answer)
 
@@ -259,6 +263,16 @@ def _url(endpoint: GlsEndpoint, request: OperationRequest) -> str:
 def _pieces(file: BinaryIO) -> Iterator[bytes]:
     while piece := file.read(_PIECE_BYTES):
         yield piece
+
+
+def _log_failed_write(request: OperationRequest, error: GlsError) -> None:
+    """Write the one line that closes a failed write: nothing GLS or the caller wrote, except the references."""
+    said = [type(error).__name__]
+    if isinstance(error, (ApiError, OutcomeUnknownError)):
+        said += [f"HTTP {error.status}"] if error.status is not None else []
+        said += [str(error.code)] if error.code is not None else []
+    level = logging.INFO if error.outcome is Outcome.REFUSED else logging.WARNING
+    _logger.log(level, "%s: %s, outcome %s. References: %s", request.spec.name, ", ".join(said), error.outcome, _named(request))
 
 
 def _named(request: OperationRequest) -> str:
@@ -300,14 +314,11 @@ def _refused_write(request: OperationRequest, answer: RawResponse | SpooledRespo
     refusal = read_refusal(answer)
     if answer.status not in _REFUSALS and refusal.code != GlsErrorCode.COULD_NOT_TRANSMIT:
         return _unknown(request, reason=refusal.summary(), refusal=refusal)
-    error = refusal_error(request.spec.name, refusal=refusal, outcome=Outcome.REFUSED)
-    _logger.info("%s: refused, %s", request.spec.name, refusal.summary())
-    return _Failed(error)
+    return _Failed(refusal_error(request.spec.name, refusal=refusal, outcome=Outcome.REFUSED))
 
 
 def _unknown(request: OperationRequest, *, reason: str, refusal: Refusal | None = None) -> _Failed:
     name = request.spec.name
-    _logger.warning("%s: it is not known whether GLS carried this out (%s). References: %s", name, reason, _named(request))
     hint = _CANCELLED_BEFORE if request.spec == CANCEL_PARCEL and refusal is not None and refusal.status in _SERVER_ERRORS else ""
     return _Failed(OutcomeUnknownError(name, references=request.references, reason=reason, refusal=refusal, hint=hint))
 

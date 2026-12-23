@@ -145,7 +145,7 @@ def test_eight_threads_fetch_one_token() -> None:
 )
 @pytest.mark.parametrize(("spec", "outcome"), [(CREATE_SHIPMENT, Outcome.NOT_SENT), (FIND_PARCELS, None)], ids=["write", "read"])
 def test_a_failed_token_request_sends_no_operation(behaviour: Behaviour, kind: type[GlsError], attempts: int, spec: Any, outcome: Outcome | None) -> None:
-    http = {"token_timeout": 0.5} if isinstance(behaviour, Silent) else {}
+    http = {"token_timeout": 2.0} if isinstance(behaviour, Silent) else {}
     with running_server([behaviour] * 4) as server:
         transport = _transport(server, http=http)
         with pytest.raises(GlsError) as caught:

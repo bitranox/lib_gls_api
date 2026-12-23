@@ -1,4 +1,4 @@
-"""Reads JSON text, with NaN and infinity refused."""
+"""Reads JSON text."""
 
 from __future__ import annotations
 
@@ -11,6 +11,9 @@ __all__ = ["read_json"]
 
 def read_json(text: bytes | str) -> object:
     """Return the value of a JSON text.
+
+    ``NaN`` and ``Infinity`` are refused. A number too large for a float, such as ``1e400``, still
+    becomes infinity: refusing it would cost the caller everything else in the answer.
 
     Args:
         text: The whole text.
