@@ -10,7 +10,7 @@ work on its merits. The reasoning behind working this way is in [ai-stance.md](a
 The owner set the goal and the requirements: a typed, convenient client for everything the GLS
 ShipIT API offers, including the data for label printing, to be built without stopping for
 approval of each design choice. The AI read GLS's documentation, made the design choices,
-wrote the code, the tests and these pages, and reviewed its own work.
+wrote the code, the tests and these pages.
 
 ## What has been checked, and what has not
 
