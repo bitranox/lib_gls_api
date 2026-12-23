@@ -15,7 +15,8 @@ description: Use when sending, labelling, cancelling or tracking a parcel with G
 2. **Never repeat a call that ended with the outcome `unknown` or `completed`.** A second shipment is a
    second paid parcel. See "When a call fails".
 3. **Give every shipment its own reference, never used before, and store it before the call.** It is the
-   only way to find a shipment whose answer got lost.
+   only way to find a shipment whose answer got lost. Put no personal data into it: references are logged, and
+   some errors print them, when a write fails.
 4. **`end_of_day` closes the day for every shipper of the login and cannot be undone.** Run it only when
    the user asks for it.
 5. `reprint_parcel` cancels the old label. `update_parcel_weight`, `cancel_*` and `order_pickup` change
@@ -47,12 +48,12 @@ format = "PDF"                           # used when a call names no format
 - Make the secret file readable for the service's user only (`chmod 600`, owner that user).
 - Environment variables win over files: `LIB_GLS_API___GLS__CONTACT_ID=...`,
   `LIB_GLS_API___GLS__HTTP__MAX_RETRIES=...`.
-- **A `.env` file may set the address (`base_url`, `path_prefix`, `token_url`) only when it also holds the secret
-  itself** (`GLS__CLIENT_SECRET=...` or `GLS__PASSWORD=...`). A `.env` with the address and no secret, or with the
+- **A `.env` file may set the address (`base_url`, `path_prefix`, `token_url`) or `ca_file` only when it also holds the
+  secret itself** (`GLS__CLIENT_SECRET=...` or `GLS__PASSWORD=...`). A `.env` with the address and no secret, or with the
   address and only `client_secret_file` or `password_file`, is refused with a `ConfigurationError`. For a service,
   use the configuration file above.
 - `lib-gls-api health` proves the address and the login, not that the contact ID may ship. In code,
-  `load_settings().missing()` lists what is not set.
+  `load_settings().missing()` lists what a client cannot be built without; it does not report a missing `contact_id`.
 
 ## Ship and get labels
 
@@ -66,7 +67,7 @@ to = Address(name1="Erika Example", street="Sample Street", street_number="1", z
 with create_client(load_settings()) as gls:
     shipment = parcel_shipment(to, weights=["2.5", "1"], reference="ORDER-1")  # kg, one weight per parcel
     report = gls.validate_shipment(shipment)  # creates nothing
-    if not report.valid:
+    if not report.valid or report.issues:
         raise SystemExit([(issue.rule, issue.location) for issue in report.issues])
     created = gls.create_shipment(shipment, printing=ReturnLabels.zpl(dpi=300))  # REAL shipment
     paths = save_labels(created, "out", stem="ORDER-1")  # out/ORDER-1-1.zpl, ...: one for each file GLS sent
@@ -77,7 +78,7 @@ with create_client(load_settings()) as gls:
 - Formats: `ReturnLabels.pdf()`, `.png()`, `.png_200()`, `.zpl(dpi=200)`, `.zpl(dpi=300)`, `.qr()`. There is no
   other: for a Datamax or other printer, print the PNG or draw the label yourself (below).
 - `save_labels` makes the folder and never replaces a file unless `overwrite=True`. When it fails (disk full), it raises an
-  `OSError`, not a `GlsError`, and leaves none of the files. `created` still holds the labels: call it again with
+  `OSError`, not a `GlsError`, and leaves none of the files (with `overwrite=True` those already written stay). `created` still holds the labels: call it again with
   another folder. Reprint only when the program has ended and `created` is lost. Never ship again.
 - `created.documents` are the files (`.data` bytes, `.format`). `created.model_dump_json()` keeps the whole answer,
   labels included; `CreatedShipment.model_validate_json(text)` reads it back.
@@ -115,7 +116,9 @@ with create_client(load_settings()) as gls:
 ```
 
 Each value can be `None`; `parcel.barcodes` and `parcel.routing` themselves never are. `parcel.express`, `.services`, `.partner_data` and `.handling_text` hold what special
-parcels need. The values are only the contents: this library does not say which symbology, size or layout GLS wants.
+parcels need. `created.gdpr_lines` is the data protection text that belongs on the label. For the return services
+(`ShopReturnService`, `PickAndShipService`, `PickAndReturnService`) print the consignee of the request as the sender.
+The values are only the contents: this library does not say which symbology, size or layout GLS wants.
 Get GLS's label specification before you print one of your own.
 
 ## Services
@@ -148,15 +151,15 @@ to_a_shop = shop_delivery_shipment(to, shop_id="040-1", weights=["2"], reference
 
 ## When a call fails
 
-Every failed call to GLS raises a `GlsError`. After a call that changes something, `error.outcome` decides; after a read
-it is `None`:
+Every failed call to GLS raises a `GlsError`. After a call that changes something, `error.outcome` decides. After a read
+it is `None`, or `not_sent` when the library itself refused a value or the configuration:
 
-| `outcome`   | Meaning                                    | Next step                                                              |
-|-------------|--------------------------------------------|------------------------------------------------------------------------|
-| `not_sent`  | GLS never got it                           | fix the cause, then send it again                                      |
-| `refused`   | GLS said no, nothing was done              | fix the request (`InvalidRequestError.field`)                          |
-| `unknown`   | it may or may not exist (a timeout)        | do not repeat; look it up. Found: reprint. Not found: a person decides |
-| `completed` | it was done, but the answer cannot be used | do not repeat; look it up, reprint a parcel that has no label          |
+| `outcome`   | Meaning                                    | Next step                                                                                              |
+|-------------|--------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| `not_sent`  | GLS never got it                           | fix the cause, then send it again                                                                      |
+| `refused`   | GLS said no, nothing was done              | correct what the message names (request, login, address), or wait when GLS is busy; then send it again |
+| `unknown`   | it may or may not exist (a timeout)        | do not repeat; look it up. Found: reprint. Not found: a person decides                                 |
+| `completed` | it was done, but the answer cannot be used | do not repeat; look it up, reprint a parcel that has no label                                          |
 
 ```python
 from datetime import date
@@ -187,7 +190,7 @@ Search again later; before creating the shipment anew, have the user ask GLS. A 
 A request ends after 60 seconds (`[gls.http] request_timeout`). The library already retries reads and connections
 that could not be made; never send a write again by a loop, only once its cause is fixed. A value GLS cannot take
 raises `RequestValueError`; a wrong model such as `Address(...)` raises pydantic's `ValidationError`. `str(error)`
-is safe to log; `error.gls_message` is GLS's own text and can hold names and addresses, so do not log it.
+is safe to log as long as your references hold no personal data; `error.gls_message` is GLS's own text and can hold names and addresses, so do not log it.
 
 ## Cancel
 
@@ -251,10 +254,12 @@ rc=$?
 if [ "$rc" -eq 0 ]; then
     printf '%s\n' "$answer" | jq -r '.data.parcels[].track_id'
 else
-    outcome=$(printf '%s\n' "$answer" | jq -r '.error.outcome // empty')
+    # A usage error has no outcome: nothing was sent.
+    outcome=$(printf '%s\n' "$answer" | jq -r 'if .error.type == "UsageError" then "not_sent" else .error.outcome // empty end')
     case "$outcome" in
-        not_sent)  echo "not sent: fix the cause and run it again" >&2 ;;
-        refused)   echo "refused: correct order.json" >&2; printf '%s\n' "$answer" | jq -r '.error.message, .error.field' >&2 ;;
+        not_sent)  echo "not sent: fix the cause and run it again" >&2; printf '%s\n' "$answer" | jq -r '.error.message' >&2 ;;
+        refused)   echo "refused, nothing was created: correct what the message names, or wait when GLS is busy" >&2
+                   printf '%s\n' "$answer" | jq -r '.error.message, .error.field // empty' >&2 ;;
         completed) echo "the parcels EXIST: do not ship again; do what the message says" >&2; printf '%s\n' "$answer" | jq '.data, .error' >&2 ;;
         *)         echo "it may exist (rc $rc): do not repeat, look up ORDER-6" >&2 ;;
     esac
@@ -262,9 +267,11 @@ else
 fi
 ```
 
-- Exit codes: 0 done or yes; 1 the answer is no (not valid, not cancelled, nothing found); 2 an error; 130 Ctrl-C,
-  without JSON. `ship` never ends with 1.
-- `--json` prints `ok`, `command`, `data`, `skipped`, `error`. `data.files` names the saved files.
+- Exit codes: 0 done or yes; 1 the answer is no; 2 an error; 130 Ctrl-C, without JSON. `ship` never ends with 1. The
+  answer is no when `validate` finds the shipment not valid or lists an issue, a parcel is not cancelled, nothing is
+  found, there is no proof of delivery yet, or `update-weight` finds another weight at GLS than the one given (GLS
+  ignores a change below 0.2 kg).
+- `--json` prints `ok`, `command`, `data`, `skipped`, and `error` when it failed. `data.files` names the saved files.
 - With exit 0, read stderr too: `ship` warns there when GLS named fewer parcels than asked for, when a label file cannot
   be read, and when no file came although one was due. It does not notice a smaller number of files.
 - `track --shipment-reference REF --from DAY --to DAY --json` gives a list, `.data[].track_id`; `[]` with exit 1 means
