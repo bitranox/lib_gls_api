@@ -67,7 +67,6 @@ dev = [
   # Transitive CVE pins
   "click>=8.5.1",         # CVE-2026-7246
   "pip-audit>=2.10.1",
-  "textual>=8.2.8",
   "import-linter>=2.17",
   "pydantic>=2.14.4",
   "setuptools>=84.2.1",   # GHSA-xmj3-9gf7-h52w
@@ -88,7 +87,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lib_gls_api"]
-include = ["src/lib_gls_api/py.typed"]
 
 # An allowlist, never a denylist: hatchling reads only the root .gitignore, so tracked working
 # files and files hidden through .git/info/exclude or a nested .gitignore (session records,
@@ -104,9 +102,6 @@ include = [
     "/CHANGELOG.md",
     "/pyproject.toml",
 ]
-
-[tool.hatch.metadata]
-allow-direct-references = true
 
 [tool.ruff]
 line-length = 160
@@ -165,7 +160,6 @@ extraPaths = [
   "src",
 ]
 exclude = [
-  "scripts/menu.py",
   ".venv*",
 ]
 
@@ -179,7 +173,7 @@ markers = [
   "os_posix: test exercises behavior requiring POSIX semantics",
   "os_linux: test exercises Linux-only behavior",
   "local_only: test only runs in local development environments (skipped in CI)",
-  "integration: tests requiring external resources (SMTP, databases, APIs); run via 'make testintegration'",
+  "integration: tests requiring external resources (a GLS test system); run via 'make testintegration'",
 ]
 filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]
 
@@ -294,9 +288,8 @@ forbidden_modules = ["rich_click", "click"]
 allow_indirect_imports = true
 
 [tool.pip-audit]
-# Vulnerability ids pip-audit should not fail on. Empty on purpose: as of 2.0.0 the
-# resolved dev tree audits clean with no ignores, so every previous entry was removed
-# rather than left to rot (an inert entry never fires, so it survives review forever).
+# Vulnerability ids pip-audit should not fail on. Empty on purpose: the resolved
+# dev tree audits clean with no ignores (an inert entry never fires, so it survives review forever).
 #
 # Add an id here ONLY when the vulnerable version is forced by another dependency that
 # caps it, or when no fixed release exists yet. Prefer removing the capper: see the
