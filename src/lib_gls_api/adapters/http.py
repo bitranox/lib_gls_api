@@ -80,6 +80,12 @@ class _InMemory:
         self._max_bytes = max_bytes
 
     def receive(self, response: httpx2.Response, pieces: Iterator[bytes]) -> RawResponse:
+        with contextlib.suppress(MemoryError):
+            return self._whole(response, pieces)
+        # GLS has carried the request out, so this is an answer that cannot be read, not a failed call.
+        raise ExchangeFailedError("the answer needs more memory than there is", kind=FailureKind.OVERSIZED)
+
+    def _whole(self, response: httpx2.Response, pieces: Iterator[bytes]) -> RawResponse:
         body = bytearray()
         for piece in pieces:
             room = self._max_bytes - len(body)

@@ -43,6 +43,7 @@ __all__ = [
     "UnknownPathError",
     "UnreadableAnswerError",
     "WrongParcelStatusError",
+    "joined_problems",
     "problem_line",
 ]
 
@@ -111,7 +112,15 @@ def problem_line(location: Sequence[str | int], *, message: str, empty: str) -> 
     return FieldProblem(field=_printable(".".join(str(part) for part in location)) or empty, message=_printable(message))
 
 
-def _joined(problems: Sequence[FieldProblem]) -> str:
+def joined_problems(problems: Sequence[FieldProblem]) -> str:
+    """Return the first problems as one text, and how many more there are.
+
+    Args:
+        problems: The problems.
+
+    Returns:
+        The text.
+    """
     shown = "; ".join(str(problem) for problem in problems[:_SHOWN_PROBLEMS])
     hidden = len(problems) - _SHOWN_PROBLEMS
     return f"{shown}; and {hidden} more" if hidden > 0 else shown
@@ -200,7 +209,7 @@ class ConfigurationError(GlsError, ValueError):
             message: What was being configured.
             problems: What is wrong, key by key.
         """
-        super().__init__(f"{message}: {_joined(problems)}" if problems else message, outcome=Outcome.NOT_SENT)
+        super().__init__(f"{message}: {joined_problems(problems)}" if problems else message, outcome=Outcome.NOT_SENT)
         self.problems = tuple(problems)
 
 
@@ -224,7 +233,7 @@ class RequestValueError(GlsError, ValueError):
             operation: The operation that was called.
             problems: What is wrong, field by field.
         """
-        super().__init__(f"{operation}: nothing was sent: {_joined(problems)}", outcome=Outcome.NOT_SENT)
+        super().__init__(f"{operation}: nothing was sent: {joined_problems(problems)}", outcome=Outcome.NOT_SENT)
         self.operation = operation
         self.problems = tuple(problems)
 
@@ -389,7 +398,7 @@ class UnreadableAnswerError(GlsError):
             operation: The operation that was called.
             problems: What does not fit.
         """
-        super().__init__(f"{operation}: the answer cannot be read: {_joined(problems)}")
+        super().__init__(f"{operation}: the answer cannot be read: {joined_problems(problems)}")
         self.operation = operation
         self.problems = tuple(problems)
 
@@ -412,7 +421,7 @@ class CompletedButUnreadableError(UnreadableAnswerError):
             body: The bytes of the answer.
         """
         super().__init__(operation, problems=problems)
-        self.args = (f"{operation}: GLS carried this out, but its answer cannot be read: {_joined(problems)}. Do not repeat it",)
+        self.args = (f"{operation}: GLS carried this out, but its answer cannot be read: {joined_problems(problems)}. Do not repeat it",)
         self.outcome = Outcome.COMPLETED
         self.references = tuple(references)
         self.body = body

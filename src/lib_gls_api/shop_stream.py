@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .domain.errors import FieldProblem, UnreadableAnswerError
-from .models._base import AnswerFormatError, read_json, read_value
+from .domain.errors import UnreadableAnswerError
+from .models._base import AnswerFormatError, Unread, parse_answer, read_value
 from .models._rows import read_rows
 from .models.parcelshops import ParcelShop
 
@@ -45,6 +45,7 @@ class ParcelShopStream:
         self._download: AbstractContextManager[Iterable[bytes]] | None = None
         self._shops: Iterator[ParcelShop] | None = None
         self._failure: UnreadableAnswerError | None = None
+        self._unread = Unread()
 
     def __enter__(self) -> Self:
         """Send the request.
@@ -57,12 +58,13 @@ class ParcelShopStream:
         """
         download = self._transport.download(self._request)
         pieces = download.__enter__()
-        self._download, self._failure = download, None
+        self._download, self._failure, self._unread = download, None, Unread()
         self._shops = self._read(pieces)
         return self
 
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
-        """Delete the temporary file."""
+        """Delete the temporary file, and log what could not be read in the shops."""
+        self._unread.log()
         download, self._download, self._shops = self._download, None, None
         if download is not None:
             download.__exit__(kind, error, trace)
@@ -91,18 +93,12 @@ class ParcelShopStream:
     def _read(self, pieces: Iterable[bytes]) -> Iterator[ParcelShop]:
         try:
             for index, row in enumerate(read_rows(pieces, key=_LIST, max_row_bytes=self._max_shop_bytes)):
-                yield _shop(row, index)
+                yield _shop(row, index, unread=self._unread)
             return
         except AnswerFormatError as error:
             problems = error.problems
         raise UnreadableAnswerError(self._request.spec.name, problems=problems)
 
 
-def _shop(row: bytes, index: int) -> ParcelShop:
-    try:
-        value = read_json(row)
-    except ValueError:
-        pass
-    else:
-        return read_value(ParcelShop, value, at=(_LIST, index))
-    raise AnswerFormatError([FieldProblem(field=f"{_LIST}.{index}", message="is not JSON")])
+def _shop(row: bytes, index: int, *, unread: Unread) -> ParcelShop:
+    return read_value(ParcelShop, parse_answer(row, at=f"{_LIST}.{index}"), at=(_LIST, index), unread=unread)

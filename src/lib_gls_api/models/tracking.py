@@ -7,7 +7,20 @@ from typing import Annotated
 from pydantic import BeforeValidator, Field, model_validator
 
 from ..domain.enums import ParcelStatus, Product, ServiceName
-from ._base import AnswerModel, Base64Bytes, Lenient, LenientDecimal, LenientMoment, LenientText, LenientTexts, Many, as_fields, as_items, known_or_text
+from ._base import (
+    AnswerModel,
+    Base64Bytes,
+    Lenient,
+    LenientDecimal,
+    LenientMoment,
+    LenientText,
+    LenientTexts,
+    Many,
+    Several,
+    as_fields,
+    as_items,
+    known_or_text,
+)
 from .addresses import ConsigneePart, ConsigneeRecord, ShipperPart, ShipperRecord
 
 __all__ = ["ParcelDetails", "ProofOfDelivery", "TrackedParcel", "TrackedParcels", "TrackingEvent"]
@@ -29,7 +42,7 @@ class TrackedParcel(AnswerModel):
 class TrackedParcels(AnswerModel):
     """The answer of a parcel search."""
 
-    parcels: Annotated[tuple[TrackedParcel, ...], Many] = Field(default=(), validation_alias="UnitItems")
+    parcels: Annotated[Several[TrackedParcel], Many] = Field(default=(), validation_alias="UnitItems")
 
 
 class TrackingEvent(AnswerModel):
@@ -61,10 +74,10 @@ class ParcelDetails(AnswerModel):
     product: Annotated[Product | str | None, BeforeValidator(known_or_text(Product)), Lenient] = Field(default=None, validation_alias="Product")
     consignee: ConsigneePart = Field(default=ConsigneeRecord(), validation_alias="Consignee")
     shipper: ShipperPart = Field(default=ShipperRecord(), validation_alias="Shipper")
-    service_names: tuple[Annotated[ServiceName | str, BeforeValidator(known_or_text(ServiceName))], ...] = ()
+    service_names: Several[Annotated[ServiceName | str, BeforeValidator(known_or_text(ServiceName))]] = ()
     delivered_at: LenientMoment = Field(default=None, validation_alias="DeliveryDate")
     signature: LenientText = Field(default=None, validation_alias="Signature")
-    history: Annotated[tuple[TrackingEvent, ...], Many] = Field(default=(), validation_alias="History")
+    history: Annotated[Several[TrackingEvent], Many] = Field(default=(), validation_alias="History")
 
     @model_validator(mode="before")
     @classmethod

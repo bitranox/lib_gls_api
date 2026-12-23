@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import logging
 import math
 import re
+from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -27,6 +29,7 @@ from pydantic import (
     BaseModel,
     BeforeValidator,
     ConfigDict,
+    FailFast,
     Field,
     PlainSerializer,
     ValidationError,
@@ -37,7 +40,7 @@ from pydantic import (
 )
 
 from ..adapters.wire import read_json
-from ..domain.errors import FieldProblem, RequestValueError, problem_line
+from ..domain.errors import FieldProblem, RequestValueError, joined_problems, problem_line
 from ..domain.text import first_forbidden, shown_character
 
 if TYPE_CHECKING:
@@ -60,6 +63,7 @@ __all__ = [
     "Many",
     "RequestDate",
     "RequestModel",
+    "Several",
     "Text10",
     "Text12",
     "Text20",
@@ -71,6 +75,7 @@ __all__ = [
     "Text160",
     "Text255",
     "TrackId",
+    "Unread",
     "Weight",
     "WeightInput",
     "as_day",
@@ -81,10 +86,12 @@ __all__ = [
     "from_caller",
     "known_or_text",
     "model_fields",
+    "parse_answer",
     "plain_number",
     "read_answer",
     "read_value",
     "read_weight",
+    "report_unread",
     "to_json_bytes",
     "wire_value",
 ]
@@ -377,6 +384,9 @@ def known_or_text(kind: type[_E], *, check: Callable[[str], str] | None = None) 
     return read
 
 
+_NO_BLANKS = dict.fromkeys(map(ord, " \t\n\r\v\f"))
+
+
 def decoded_bytes(value: object) -> bytes:
     """Return the bytes of a base64 text; bytes are returned as they are.
 
@@ -396,10 +406,11 @@ def decoded_bytes(value: object) -> bytes:
     if isinstance(value, bytes):
         return value
     if isinstance(value, str):
-        try:
-            return base64.b64decode("".join(value.split()), validate=True)
-        except (binascii.Error, ValueError):
-            pass
+        # First as it came: a copy without the line breaks takes the size of the label once more.
+        with contextlib.suppress(ValueError):
+            return binascii.a2b_base64(value, strict_mode=True)
+        with contextlib.suppress(ValueError):
+            return binascii.a2b_base64(value.translate(_NO_BLANKS), strict_mode=True)
     raise ValueError("is not base64")
 
 
@@ -413,6 +424,53 @@ Base64Bytes = Annotated[bytes, BeforeValidator(decoded_bytes), PlainSerializer(_
 
 # --- answers -----------------------------------------------------------------------------------
 
+#: How many objects an answer may have: so many whatever its size, and one more for so many bytes.
+#: An empty object takes 2 bytes in JSON and hundreds as a model; a row of GLS takes about 100.
+_FREE_OBJECTS = 10_000
+_BYTES_PER_OBJECT = 64
+
+_Entry = TypeVar("_Entry")
+
+#: The type of a list in an answer. It stops at the first entry that does not fit: pydantic keeps
+#: hundreds of bytes for each one.
+Several = Annotated[tuple[_Entry, ...], FailFast()]
+
+
+class Unread:
+    """Counts what could not be read in one answer, so that the log has one line for each kind of it."""
+
+    def __init__(self) -> None:
+        """Start with nothing."""
+        self._counts: Counter[str] = Counter()
+
+    def add(self, what: str, count: int) -> None:
+        """Count ``what`` once more, or ``count`` times."""
+        self._counts[what] += count
+
+    def log(self) -> None:
+        """Write the lines."""
+        for what, count in self._counts.items():
+            _log_unread(what, count)
+
+
+def _log_unread(what: str, count: int) -> None:
+    _logger.warning("GLS sent %d %s", count, what)
+
+
+def report_unread(info: ValidationInfo, what: str, *, count: int = 1) -> None:
+    """Count what a validator leaves out; outside of :func:`read_value` it is logged at once.
+
+    Args:
+        info: What pydantic gave the validator.
+        what: What cannot be read, and what becomes of it; no values.
+        count: How many.
+    """
+    unread: object = info.context
+    if isinstance(unread, Unread):
+        unread.add(what, count)
+    else:
+        _log_unread(what, count)
+
 
 class AnswerFormatError(ValueError):
     """An answer does not have the documented form.
@@ -423,7 +481,7 @@ class AnswerFormatError(ValueError):
 
     def __init__(self, problems: Sequence[FieldProblem]) -> None:
         """Create the error."""
-        super().__init__("; ".join(str(problem) for problem in problems))
+        super().__init__(joined_problems(problems))
         self.problems = tuple(problems)
 
 
@@ -506,12 +564,15 @@ def _lenient(value: object, handler: ValidatorFunctionWrapHandler, info: Validat
     try:
         return handler(value)
     except (ValueError, ArithmeticError):
-        _logger.warning("GLS sent a value that cannot be read; %s is None", info.field_name)
+        report_unread(info, f"value(s) that cannot be read; {info.field_name} is None")
         return None
 
 
 #: An unreadable value becomes None, with a warning that names the field.
 Lenient = WrapValidator(_lenient)
+
+
+_NO_MEMORY = "needs more memory than there is"
 
 
 def _as_text(value: object) -> object:
@@ -583,12 +644,12 @@ def _texts(value: object, info: ValidationInfo) -> list[str]:
     items = [_as_text(item) for item in as_items(value)]
     found = [item for item in items if isinstance(item, str)]
     if len(found) < len(items):
-        _logger.warning("GLS sent %d entries that cannot be read; %s is without them", len(items) - len(found), info.field_name)
+        report_unread(info, f"text(s) that cannot be read; {info.field_name} is without them", count=len(items) - len(found))
     return found
 
 
 #: A list of texts in which an unreadable entry costs only itself.
-LenientTexts = Annotated[tuple[str, ...], BeforeValidator(_texts)]
+LenientTexts = Annotated[Several[str], BeforeValidator(_texts)]
 
 
 def as_fields(value: object, *names: str) -> dict[str, object]:
@@ -610,13 +671,14 @@ def as_fields(value: object, *names: str) -> dict[str, object]:
     return _spelled(cast("dict[str, object]", value), {name.casefold(): name for name in names}) if isinstance(value, dict) else {}
 
 
-def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = ()) -> _M:
+def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = (), unread: Unread | None = None) -> _M:
     """Return ``value`` as a model.
 
     Args:
         kind: The model.
         value: A JSON value.
         at: Where the value stands in the answer.
+        unread: Counts what is left out; the caller logs it. Without it, it is logged here.
 
     Returns:
         The model.
@@ -624,13 +686,45 @@ def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = ()) -
     Raises:
         AnswerFormatError: It does not fit.
     """
+    counted = unread or Unread()
     try:
-        return kind.model_validate(value)
+        return kind.model_validate(value, context=counted)
     except ValidationError as error:
         problems = [problem_line((*at, *line["loc"]), message=line["msg"], empty="<answer>") for line in error.errors(include_url=False, include_input=False)]
     except (ArithmeticError, RecursionError) as error:
         problems = [problem_line(at, message=f"cannot be read ({type(error).__name__})", empty="<answer>")]
+    except MemoryError:
+        problems = [problem_line(at, message=_NO_MEMORY, empty="<answer>")]
+    finally:
+        if unread is None:
+            counted.log()
     raise AnswerFormatError(problems)
+
+
+def parse_answer(body: bytes, *, at: str = "<answer>") -> object:
+    """Return the JSON value of an answer, or of a part of one.
+
+    Args:
+        body: The JSON text.
+        at: Where the text stands in the answer.
+
+    Returns:
+        The value.
+
+    Raises:
+        AnswerFormatError: The text is no JSON, or would take far more memory than its size.
+    """
+    # A brace inside a text counts too; no answer of GLS has that many.
+    if body.count(b"{") > _FREE_OBJECTS + len(body) // _BYTES_PER_OBJECT:
+        problem = "holds more objects than an answer of its size can have"
+    else:
+        try:
+            return read_json(body)
+        except ValueError:
+            problem = "is not JSON"
+        except MemoryError:
+            problem = _NO_MEMORY
+    raise AnswerFormatError([FieldProblem(field=at, message=problem)])
 
 
 def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
@@ -647,10 +741,7 @@ def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
     Raises:
         AnswerFormatError: The body is no JSON, no object, or does not fit the model.
     """
-    try:
-        value = read_json(body)
-    except ValueError:
-        value = None
+    value = parse_answer(body)
     if not isinstance(value, dict):
         raise AnswerFormatError([FieldProblem(field="<answer>", message="is not a JSON object")])
     if key is None:

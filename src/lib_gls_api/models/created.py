@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
 
-from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, ValidationError, computed_field, field_validator, model_validator
+from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, ValidationError, ValidationInfo, computed_field, field_validator, model_validator
 
 from ..domain.enums import LabelFormat
-from ._base import AnswerModel, Base64Bytes, Lenient, LenientDate, LenientText, LenientTexts, Many, as_fields, as_items, known_or_text, model_fields
+from ._base import (
+    AnswerModel,
+    Base64Bytes,
+    Lenient,
+    LenientDate,
+    LenientText,
+    LenientTexts,
+    Many,
+    Several,
+    as_fields,
+    as_items,
+    known_or_text,
+    model_fields,
+    report_unread,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,8 +38,6 @@ __all__ = [
     "RoutingInfo",
     "ServiceInfo",
 ]
-
-_logger = logging.getLogger("lib_gls_api")
 
 _A = TypeVar("_A", bound=AnswerModel)
 
@@ -159,7 +170,7 @@ class ServiceInfo(AnswerModel):
     """The lines a service prints on the label, already formatted for the country: print, do not parse."""
 
     header: LenientText = Field(default=None, validation_alias="Header")
-    values: Annotated[tuple[tuple[str, str], ...], BeforeValidator(_information)] = Field(default=(), validation_alias="Information")
+    values: Annotated[Several[tuple[str, str]], BeforeValidator(_information)] = Field(default=(), validation_alias="Information")
 
 
 def _objects(value: object) -> list[object]:
@@ -182,7 +193,7 @@ class ParcelData(AnswerModel):
     global_id: LenientText = Field(default=None, validation_alias="GlobalShipmentUnitId")
     barcodes: Barcodes = Field(default=Barcodes(), validation_alias="Barcodes")
     routing: RoutingInfo = Field(default=RoutingInfo(), validation_alias="RoutingInfo")
-    services: Annotated[tuple[ServiceInfo, ...], BeforeValidator(_objects)] = Field(default=(), validation_alias=AliasPath("ServiceArea", "Service"))
+    services: Annotated[Several[ServiceInfo], BeforeValidator(_objects)] = Field(default=(), validation_alias=AliasPath("ServiceArea", "Service"))
     express: ExpressData = Field(default=ExpressData(), validation_alias="ExpressData")
     partner_data: PartnerData = Field(default=PartnerData(), validation_alias="NDIArea")
     italy: ItalianData = Field(default=ItalianData(), validation_alias="ItalianData")
@@ -214,12 +225,12 @@ class ParcelData(AnswerModel):
         return tuple((self.handling_text or "").split())
 
 
-def _readable(kind: type[_A], entries: Sequence[object]) -> list[_A]:
+def _readable(kind: type[_A], entries: Sequence[object], *, info: ValidationInfo) -> list[_A]:
     """Return the entries that fit ``kind``."""
     found: list[_A] = []
     for entry in entries:
         try:
-            found.append(kind.model_validate(entry))
+            found.append(kind.model_validate(entry, context=cast("object", info.context)))
         except ValidationError:
             continue
     return found
@@ -232,8 +243,8 @@ class CreatedShipment(AnswerModel):
     in ``unreadable_parcels`` or ``unreadable_documents``. For a missing label, reprint the parcel.
     """
 
-    parcels: Annotated[tuple[ParcelData, ...], Many, Field(min_length=1)] = Field(validation_alias="ParcelData")
-    documents: Annotated[tuple[PrintedDocument, ...], Many] = Field(default=(), validation_alias="PrintData")
+    parcels: Annotated[Several[ParcelData], Many, Field(min_length=1)] = Field(validation_alias="ParcelData")
+    documents: Annotated[Several[PrintedDocument], Many] = Field(default=(), validation_alias="PrintData")
     unreadable_parcels: int = 0
     unreadable_documents: int = 0
     references: LenientTexts = Field(default=(), validation_alias="ShipmentReference")
@@ -244,20 +255,21 @@ class CreatedShipment(AnswerModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _leave_out_what_is_unreadable(cls, value: object) -> object:
+    def _leave_out_what_is_unreadable(cls, value: object, info: ValidationInfo) -> object:
         fields = as_fields(value, "ParcelData", "PrintData")
         if not fields.keys() & {"ParcelData", "PrintData"}:
             return value  # from model_dump()
         parcels = as_items(fields.get("ParcelData"))
-        named = _readable(ParcelData, parcels)
+        named = _readable(ParcelData, parcels, info=info)
         if named:  # without a single one the model refuses the list, and names what is wrong with each
             fields |= {"ParcelData": named, "unreadable_parcels": len(parcels) - len(named)}
         sent = [item for item in as_items(fields.get("PrintData")) if item != {}]
-        files = [file for file in _readable(PrintedDocument, sent) if file.data]
+        files = [file for file in _readable(PrintedDocument, sent, info=info) if file.data]
         fields |= {"PrintData": files, "unreadable_documents": len(sent) - len(files)}
-        for name, what in {"unreadable_parcels": "parcels without a TrackID", "unreadable_documents": "print files without data that can be read"}.items():
-            if fields.get(name):
-                _logger.warning("GLS sent %d %s; they are left out", fields[name], what)
+        for name, what in {"unreadable_parcels": "parcel(s) without a TrackID", "unreadable_documents": "print file(s) without data that can be read"}.items():
+            count = fields.get(name)
+            if isinstance(count, int) and count:
+                report_unread(info, f"{what}; left out", count=count)
         return fields
 
     @property

@@ -18,6 +18,7 @@ from ._base import (
     LenientTexts,
     Many,
     RequestModel,
+    Several,
     Text12,
     Text40,
     Text50,
@@ -92,7 +93,7 @@ class ValidationReport(AnswerModel):
     """What GLS thinks of a shipment it did not create."""
 
     valid: bool = Field(validation_alias="success")
-    issues: Annotated[tuple[ValidationIssue, ...], BeforeValidator(_issues)] = Field(default=(), validation_alias=AliasPath("validationResult", "Issues"))
+    issues: Annotated[Several[ValidationIssue], BeforeValidator(_issues)] = Field(default=(), validation_alias=AliasPath("validationResult", "Issues"))
 
 
 class Cancellation(AnswerModel):
@@ -110,8 +111,8 @@ class Cancellation(AnswerModel):
 class AllowedServices(AnswerModel):
     """The products and services a route could have; GLS does not check that the route exists."""
 
-    products: tuple[Annotated[Product | str, BeforeValidator(known_or_text(Product))], ...] = ()
-    services: tuple[Annotated[ServiceName | str, BeforeValidator(known_or_text(ServiceName))], ...] = ()
+    products: Several[Annotated[Product | str, BeforeValidator(known_or_text(Product))]] = ()
+    services: Several[Annotated[ServiceName | str, BeforeValidator(known_or_text(ServiceName))]] = ()
 
     @model_validator(mode="before")
     @classmethod
@@ -143,13 +144,13 @@ class ClosedShipment(AnswerModel):
     product: Annotated[Product | str | None, BeforeValidator(known_or_text(Product)), Lenient] = Field(default=None, validation_alias="Product")
     consignee: ConsigneePart = Field(default=ConsigneeRecord(), validation_alias="Consignee")
     shipper: ShipperPart = Field(default=ShipperRecord(), validation_alias="Shipper")
-    parcels: Annotated[tuple[ClosedParcel, ...], Many] = Field(default=(), validation_alias="ShipmentUnit")
+    parcels: Annotated[Several[ClosedParcel], Many] = Field(default=(), validation_alias="ShipmentUnit")
 
 
 class EndOfDayReport(AnswerModel):
     """The shipments the end of day closed."""
 
-    shipments: Annotated[tuple[ClosedShipment, ...], Many] = Field(default=(), validation_alias="Shipments")
+    shipments: Annotated[Several[ClosedShipment], Many] = Field(default=(), validation_alias="Shipments")
 
 
 class WeightUpdate(AnswerModel):

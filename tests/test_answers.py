@@ -194,7 +194,7 @@ def test_an_unreadable_value_costs_only_itself(sent: dict[str, Any], path: str, 
 
     assert created.track_ids == ("ABCD1234",)
     assert created.parcels[0] == _created().parcels[0]
-    assert [record.getMessage() for record in caplog.records] == [f"GLS sent a value that cannot be read; {path} is None"]
+    assert [record.getMessage() for record in caplog.records] == [f"GLS sent 1 value(s) that cannot be read; {path} is None"]
 
 
 def test_a_number_where_text_belongs_becomes_text() -> None:

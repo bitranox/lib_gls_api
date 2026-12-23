@@ -2,23 +2,35 @@
 
 from __future__ import annotations
 
-import logging
 import re
 from datetime import time
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 
-from pydantic import AliasPath, BeforeValidator, Field, field_validator
+from pydantic import AliasPath, BeforeValidator, Field, ValidationInfo, field_validator
 
 from ..domain.enums import ParcelShopType, Weekday
-from ._base import AnswerModel, CountryCode, Lenient, LenientDate, Many, RequestModel, Text10, Text40, Text50, as_fields, as_items, known_or_text
+from ._base import (
+    AnswerModel,
+    CountryCode,
+    Lenient,
+    LenientDate,
+    Many,
+    RequestModel,
+    Several,
+    Text10,
+    Text40,
+    Text50,
+    as_fields,
+    as_items,
+    known_or_text,
+    report_unread,
+)
 from .addresses import AddressPart, AddressRecord
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
 __all__ = ["AddressSearch", "ClosedPeriod", "LocationSearch", "OpeningDay", "ParcelShop", "ParcelShops", "ShopFilter", "TimeSpan"]
-
-_logger = logging.getLogger("lib_gls_api")
 
 _FARTHEST_KM = 50
 _MOST_SHOPS = 100
@@ -106,7 +118,7 @@ def _clock_time(milliseconds: int) -> time:
     return time(seconds // 3600, seconds // 60 % 60, seconds % 60, rest * 1000)
 
 
-def _spans(value: object) -> Iterator[object]:
+def _spans(value: object, info: ValidationInfo) -> Iterator[object]:
     for item in (row for block in as_items(value) for row in as_items(as_fields(block, "OpeningHours").get("OpeningHours", block))):
         fields = as_fields(item, "From", "To")
         if isinstance(item, TimeSpan) or "start" in fields:  # from a model or its dump
@@ -114,12 +126,16 @@ def _spans(value: object) -> Iterator[object]:
             continue
         start, end = _milliseconds(fields.get("From")), _milliseconds(fields.get("To"))
         if start is None or end is None:
-            _logger.warning("GLS sent opening hours that cannot be read; the span is left out")
+            report_unread(info, "time span(s) that cannot be read; left out")
         elif start != end:  # a span without length is how GLS writes "no break"
             yield {"start": _clock_time(start), "end": _clock_time(end)}
 
 
-_TimeSpans = Annotated[tuple[TimeSpan, ...], BeforeValidator(lambda value: list(_spans(cast("object", value))))]
+def _all_spans(value: object, info: ValidationInfo) -> list[object]:
+    return list(_spans(value, info))
+
+
+_TimeSpans = Annotated[Several[TimeSpan], BeforeValidator(_all_spans)]
 
 
 class OpeningDay(AnswerModel):
@@ -149,11 +165,11 @@ class ParcelShop(AnswerModel):
     latitude: _Coordinate = Field(default=None, validation_alias=AliasPath("Location", "Latitude"))
     longitude: _Coordinate = Field(default=None, validation_alias=AliasPath("Location", "Longitude"))
     distance_km: _Coordinate = Field(default=None, validation_alias="AirlineDistance")
-    opening_hours: Annotated[tuple[OpeningDay, ...], Many] = Field(default=(), validation_alias="WorkingDay")
-    holidays: Annotated[tuple[ClosedPeriod, ...], Many] = Field(default=(), validation_alias="Holidays")
+    opening_hours: Annotated[Several[OpeningDay], Many] = Field(default=(), validation_alias="WorkingDay")
+    holidays: Annotated[Several[ClosedPeriod], Many] = Field(default=(), validation_alias="Holidays")
 
 
 class ParcelShops(AnswerModel):
     """The answer of a search."""
 
-    shops: Annotated[tuple[ParcelShop, ...], Many] = Field(default=(), validation_alias="ParcelShop")
+    shops: Annotated[Several[ParcelShop], Many] = Field(default=(), validation_alias="ParcelShop")
