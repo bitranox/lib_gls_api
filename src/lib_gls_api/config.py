@@ -16,6 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Self
 
+import httpx2
 from lib_layered_config import Config, Layer, read_config
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, SecretStr, StringConstraints, ValidationError, model_validator
 
@@ -60,6 +61,16 @@ def _setting_text(value: object) -> object:
     return str(value) if isinstance(value, (int, float)) else value
 
 
+def _is_reachable_name(url: str, *, host: str) -> bool:
+    """Return whether the HTTP client accepts the host; else each request fails, without being sent."""
+    try:
+        httpx2.URL(url)
+        host.encode("idna")  # what the name lookup does with it: no empty label, none above 63 characters
+    except (httpx2.InvalidURL, ValueError):
+        return False
+    return True
+
+
 def _checked_url(text: str | None, *, path_allowed: bool) -> str | None:
     if text is None:
         return None
@@ -74,6 +85,8 @@ def _checked_url(text: str | None, *, path_allowed: bool) -> str | None:
         parts = urllib.parse.SplitResult("", "", "", "", "")
     if not valid:
         raise ValueError(f"{HTTPS_OR_LOOPBACK_RULE} with a host and nothing before it")
+    if not _is_reachable_name(text, host=parts.hostname or ""):
+        raise ValueError("names a host that is not valid")
     if parts.query or parts.fragment or "?" in text or "#" in text:
         raise ValueError("must hold no query and no fragment")
     if path_allowed:

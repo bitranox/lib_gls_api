@@ -31,6 +31,7 @@ from lib_gls_api import (
     GlsError,
     LocationSearch,
     NamedService,
+    NetworkError,
     NotFoundError,
     Outcome,
     OutcomeUnknownError,
@@ -690,7 +691,7 @@ def test_closing_the_client_closes_the_transport() -> None:
     with running_server([answer(CALLS["parcel_details"][5])] * 2) as server:
         with create_client(make_settings(server)) as client:
             client.parcel_details(PARCEL)
-        with pytest.raises(RuntimeError):
+        with pytest.raises(NetworkError, match="the client is closed"):
             client.parcel_details(PARCEL)
 
 

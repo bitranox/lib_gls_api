@@ -139,12 +139,14 @@ class HttpxSender:
             verify: The certificate checks.
         """
         self._connect_timeout = connect_timeout
+        self._closed = False
         # Redirects would carry the credentials to another host.
         self._kept = _client(verify, httpx2.Limits(max_connections=100, max_keepalive_connections=20))
         self._fresh = _client(verify, httpx2.Limits(max_connections=100, max_keepalive_connections=0))
 
     def close(self) -> None:
-        """Close the pooled connections."""
+        """Close the pooled connections; every later request fails without being sent."""
+        self._closed = True
         self._kept.close()
         self._fresh.close()
 
@@ -184,6 +186,8 @@ class HttpxSender:
     def _exchange(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover, receiver: _Receiver[_T]) -> _T:
         client = self._fresh if limits.fresh_connection else self._kept
         timeout = httpx2.Timeout(limits.timeout, connect=min(self._connect_timeout, limits.timeout))
+        if self._closed:
+            raise _unsendable("the client is closed")
         extensions = {"trace": _asking_before_the_first_byte(handover)}
 
         def work() -> _T:
@@ -197,7 +201,7 @@ class HttpxSender:
                 return receiver.refused(RawResponse(status=response.status_code, headers=_headers(response), body=_error_body(pieces)))
 
         try:
-            return call_with_deadline(work, timeout=limits.timeout, discard=receiver.discard)
+            return call_with_deadline(lambda: _telling_what_was_not_sent(work, handover), timeout=limits.timeout, discard=receiver.discard)
         except ExchangeFailedError as exc:
             failure = exc
         except TimeoutError:
@@ -213,6 +217,27 @@ class HttpxSender:
 
 def _headers(response: httpx2.Response) -> dict[str, str]:
     return {name.lower(): value for name, value in response.headers.items()}
+
+
+def _telling_what_was_not_sent(work: Callable[[], _T], handover: Handover) -> _T:
+    """Do the work; turn an unforeseen exception before the first byte into one that says so.
+
+    It runs on the worker thread, where no interrupt arrives, so no Ctrl-C is taken for a failure.
+    """
+    try:
+        return work()
+    except (ExchangeFailedError, httpx2.RequestError):
+        raise
+    except Exception as exc:
+        if handover.sent:
+            raise
+        # Only the class name: the text can quote the URL.
+        reason = type(exc).__name__
+    raise _unsendable(reason)
+
+
+def _unsendable(reason: str) -> ExchangeFailedError:
+    return ExchangeFailedError(reason, kind=FailureKind.UNSENDABLE, state=SendState.NOT_SENT)
 
 
 def _asking_before_the_first_byte(handover: Handover) -> Callable[[str, dict[str, object]], None]:

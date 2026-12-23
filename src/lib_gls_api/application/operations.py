@@ -213,6 +213,8 @@ class FailureKind(StrEnum):
     CONNECTION = "connection"
     DEADLINE = "deadline"
     OVERSIZED = "oversized"
+    #: The request could not be sent from here, and could not be a moment later either.
+    UNSENDABLE = "unsendable"
 
 
 class ExchangeFailedError(Exception):

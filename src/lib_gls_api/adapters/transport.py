@@ -311,8 +311,8 @@ def _is_unauthorized(error: GlsError) -> bool:
 
 def _read_failed(request: OperationRequest, failure: ExchangeFailedError) -> _Failed:
     name = request.spec.name
-    if failure.kind is FailureKind.CONNECTION:
-        return _Failed(NetworkError(name, reason=failure.reason), again=True)
+    if failure.kind in (FailureKind.CONNECTION, FailureKind.UNSENDABLE):
+        return _Failed(NetworkError(name, reason=failure.reason), again=failure.kind is FailureKind.CONNECTION)
     if failure.kind is FailureKind.OVERSIZED:
         return _Failed(UnreadableAnswerError(name, problems=[_whole_answer(failure)]))
     # The caller has waited the full time already.
@@ -322,7 +322,8 @@ def _read_failed(request: OperationRequest, failure: ExchangeFailedError) -> _Fa
 def _write_failed(request: OperationRequest, failure: ExchangeFailedError) -> _Failed:
     name = request.spec.name
     if failure.state is SendState.NOT_SENT:
-        return _Failed(NetworkError(name, reason=failure.reason, outcome=Outcome.NOT_SENT), again=True)
+        again = failure.kind is not FailureKind.UNSENDABLE
+        return _Failed(NetworkError(name, reason=failure.reason, outcome=Outcome.NOT_SENT), again=again)
     if failure.kind is FailureKind.OVERSIZED:
         problems = [_whole_answer(failure)]
         return _Failed(CompletedButUnreadableError(name, problems=problems, references=request.references, body=failure.body))

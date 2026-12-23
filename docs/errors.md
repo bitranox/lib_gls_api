@@ -30,18 +30,18 @@ with create_client(load_settings()) as gls:
 
 `outcome` is `None` for calls that change nothing; those are retried by the library.
 
-| Error                                                             | When                                                                      |
-|-------------------------------------------------------------------|---------------------------------------------------------------------------|
-| `ConfigurationError`, `RequestValueError`                         | found by the library; nothing was sent                                    |
-| `InvalidRequestError`                                             | GLS refused the content; see `code`, `field`                              |
-| `AuthenticationError`, `PermissionDeniedError`                    | wrong credentials, or no right to do it                                   |
-| `NotFoundError`, `AmbiguousParcelError`, `WrongParcelStatusError` | which parcel, and its state                                               |
-| `ThrottledError`, `ServerError`, `BackendInactiveError`           | GLS is busy, broken or in maintenance                                     |
-| `NetworkError`, `RequestTimeoutError`                             | no connection or no answer in time; on a write only when nothing was sent |
-| `OutcomeUnknownError`                                             | a write without a usable answer; see `references`                         |
-| `CompletedButUnreadableError`                                     | a write GLS carried out, with an unreadable answer                        |
-| `UnreadableAnswerError`                                           | an answer the library cannot read                                         |
-| `EndOfDayIncompleteError`                                         | some parcels were not closed; `track_ids`                                 |
+| Error                                                             | When                                                                                            |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| `ConfigurationError`, `RequestValueError`                         | found by the library; nothing was sent                                                          |
+| `InvalidRequestError`                                             | GLS refused the content; see `code`, `field`                                                    |
+| `AuthenticationError`, `PermissionDeniedError`                    | wrong credentials, or no right to do it                                                         |
+| `NotFoundError`, `AmbiguousParcelError`, `WrongParcelStatusError` | which parcel, and its state                                                                     |
+| `ThrottledError`, `ServerError`, `BackendInactiveError`           | GLS is busy, broken or in maintenance                                                           |
+| `NetworkError`, `RequestTimeoutError`                             | no connection (also: client closed) or no answer in time; on a write only when nothing was sent |
+| `OutcomeUnknownError`                                             | a write without a usable answer; see `references`                                               |
+| `CompletedButUnreadableError`                                     | a write GLS carried out, with an unreadable answer                                              |
+| `UnreadableAnswerError`                                           | an answer the library cannot read                                                               |
+| `EndOfDayIncompleteError`                                         | some parcels were not closed; `track_ids`                                                       |
 
 Messages hold no secrets, names or addresses. `ApiError.gls_message` holds GLS's own text, which
 can repeat them: do not log it.

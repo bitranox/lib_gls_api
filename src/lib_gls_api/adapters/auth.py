@@ -173,7 +173,10 @@ class OAuthAuthenticator:
         try:
             answer = self._sender.send(self._request, limits=ExchangeLimits(timeout=timeout, max_bytes=_MAX_TOKEN_ANSWER_BYTES))
         except ExchangeFailedError as exc:
-            return _no_answer(exc, timeout=timeout)
+            error = _no_answer(exc, timeout=timeout)
+            if exc.kind is FailureKind.UNSENDABLE:
+                raise error from None  # it would fail the same way again
+            return error
         return answer if answer.succeeded else _refusal(answer)
 
     def _token_from(self, answer: RawResponse, *, started: float) -> AccessToken:

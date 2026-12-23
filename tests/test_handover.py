@@ -16,9 +16,21 @@ import pytest
 from fake_gls import Behaviour, FakeClock, Recorded, Silent, answer, make_settings, refusal, refusing_port, running_server, token
 from loopback_tls import loopback_certificate
 
-from lib_gls_api.application.operations import CANCEL_PARCEL, CREATE_SHIPMENT, FIND_PARCELS, OPERATIONS, OperationRequest, OperationSpec
+from lib_gls_api.adapters.http import HttpxSender, ssl_context
+from lib_gls_api.application.operations import (
+    CANCEL_PARCEL,
+    CREATE_SHIPMENT,
+    FIND_PARCELS,
+    OPERATIONS,
+    ExchangeFailedError,
+    ExchangeLimits,
+    HttpMethod,
+    HttpRequest,
+    OperationRequest,
+    OperationSpec,
+)
 from lib_gls_api.composition import ClientOverrides, create_transport
-from lib_gls_api.domain.errors import GlsError, NetworkError, Outcome, OutcomeUnknownError, RequestTimeoutError
+from lib_gls_api.domain.errors import GlsError, NetworkError, Outcome, OutcomeUnknownError, RequestTimeoutError, SendState
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -127,6 +139,30 @@ def test_an_interrupt_after_sending_says_that_gls_may_have_carried_it_out(caplog
         with pytest.raises(KeyboardInterrupt):
             transport.call(_request(CREATE_SHIPMENT))
     assert _warnings(caplog) == ["create_shipment: interrupted; GLS may have carried it out. References: ORDER-1"]
+
+
+@pytest.mark.parametrize("auth", ["basic", "oauth2"])
+@pytest.mark.parametrize("spec", [*WRITES, FIND_PARCELS], ids=lambda spec: spec.name)
+def test_a_call_on_a_closed_client_was_not_sent(spec: OperationSpec, auth: str, caplog: pytest.LogCaptureFixture) -> None:
+    clock = FakeClock()
+    with running_server([]) as server:
+        transport = create_transport(make_settings(server, auth=auth), overrides=ClientOverrides(clock=clock))
+        transport.close()
+        error = _error(transport, spec)
+        assert server.requests == []
+    assert (type(error), error.outcome) == (NetworkError, None if spec.repeatable else Outcome.NOT_SENT)
+    assert "the client is closed" in str(error)
+    assert clock.sleeps == []
+    assert "may have" not in caplog.text
+
+
+@pytest.mark.parametrize("url", ["https://a..example.com/", "https://999.1.1.1/", "https://gls.example.com:x/"])
+def test_an_url_the_http_client_refuses_was_not_sent(url: str) -> None:
+    sender = HttpxSender(connect_timeout=5.0, verify=ssl_context(None))
+    with pytest.raises(ExchangeFailedError) as caught:
+        sender.send(HttpRequest(HttpMethod.POST, url=url), limits=ExchangeLimits(timeout=20.0, max_bytes=1))
+    sender.close()
+    assert caught.value.state is SendState.NOT_SENT
 
 
 def test_a_write_stuck_in_the_tls_handshake_was_not_sent() -> None:
