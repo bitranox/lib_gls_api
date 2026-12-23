@@ -5,8 +5,6 @@
 [![CodeQL](https://github.com/bitranox/lib_gls_api/actions/workflows/codeql.yml/badge.svg)](https://github.com/bitranox/lib_gls_api/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/bitranox/lib_gls_api/blob/main/LICENSE)
 [![Open in Codespaces](https://img.shields.io/badge/Codespaces-Open-blue?logo=github&logoColor=white&style=flat-square)](https://codespaces.new/bitranox/lib_gls_api?quickstart=1)
-[![PyPI](https://img.shields.io/pypi/v/lib_gls_api.svg)](https://pypi.org/project/lib_gls_api/)
-[![PyPI - Downloads](https://img.shields.io/pypi/dm/lib_gls_api.svg)](https://pypi.org/project/lib_gls_api/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-46A3FF?logo=ruff&labelColor=000)](https://docs.astral.sh/ruff/)
 [![security: bandit](https://img.shields.io/badge/security-bandit-yellow.svg)](https://github.com/PyCQA/bandit)
 
@@ -14,6 +12,9 @@ A typed Python client and command line for the GLS ShipIT REST API: create shipm
 labels and the data printed on them, track parcels, find parcel shops and order pickups.
 
 This is not a product of GLS. You need your own ShipIT access and credentials from GLS.
+
+**Status:** the library is tested against a fake GLS server and has not run against a GLS system yet.
+Try it on a GLS test system before you rely on it.
 
 ## Why
 
@@ -35,11 +36,12 @@ of such a call says what is known about it.
 ## Installation
 
 ```bash
-uv add lib_gls_api                 # as a library
-uv tool install lib_gls_api        # the command lib-gls-api
+uv add "lib_gls_api @ git+https://github.com/bitranox/lib_gls_api"   # as a library
+uv tool install git+https://github.com/bitranox/lib_gls_api            # the command lib-gls-api
 ```
 
-Python 3.11 or newer. More: [docs/installation.md](https://github.com/bitranox/lib_gls_api/blob/main/docs/installation.md).
+The package is not on PyPI yet, so it installs from GitHub. Python 3.11 or newer. More:
+[docs/installation.md](https://github.com/bitranox/lib_gls_api/blob/main/docs/installation.md).
 
 ## Quick start
 
@@ -85,7 +87,7 @@ It teaches Claude to ship with this library: safe ordering, labels, errors, canc
 
 ```text
 /plugin marketplace add bitranox/lib_gls_api
-/plugin install lib-gls-api
+/plugin install lib-gls-api@lib-gls-api
 ```
 
 ## Documentation

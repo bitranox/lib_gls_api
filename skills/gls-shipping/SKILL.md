@@ -25,7 +25,15 @@ description: Use when sending, labelling, cancelling or tracking a parcel with G
 
 ## Install and configure
 
-Python 3.11 or newer: `uv add lib_gls_api`, or `uv tool install lib_gls_api` for the command alone.
+Python 3.11 or newer. The package is not on PyPI; install it from GitHub:
+
+```bash
+uv add "lib_gls_api @ git+https://github.com/bitranox/lib_gls_api"   # into a project
+uv tool install git+https://github.com/bitranox/lib_gls_api            # the command alone
+```
+
+The library is tested against a fake GLS server and has not run against a GLS system. Tell the user so before
+the first real shipment, and try a GLS test system first when they have one.
 
 GLS gives you the address, the login and the contact ID. Put them into a configuration file. For one user on Linux
 that is `~/.config/lib_gls_api/config.toml`, for a service or the whole machine `/etc/lib_gls_api/config.toml`. On
