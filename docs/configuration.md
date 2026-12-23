@@ -1,0 +1,57 @@
+# Configuration
+
+The settings are the `[gls]` section of a layered configuration
+([lib_layered_config](https://github.com/bitranox/lib_layered_config)). Later layers win:
+bundled defaults, application, host and user configuration files, a `.env` file, the environment.
+
+| Where       | How a key is written                                     |
+|-------------|----------------------------------------------------------|
+| config file | `[gls]` then `base_url = "..."`; subsection `[gls.http]` |
+| `.env`      | `GLS__BASE_URL=...`, `GLS__HTTP__MAX_RETRIES=...`        |
+| environment | `LIB_GLS_API___GLS__BASE_URL=...`                        |
+
+The bundled file
+[defaultconfig.d/20-gls.toml](../src/lib_gls_api/defaultconfig.d/20-gls.toml) describes every
+key, its default and its limits. An empty string means "not set".
+
+## Required
+
+| Key                                                               | Meaning                                                     |
+|-------------------------------------------------------------------|-------------------------------------------------------------|
+| `base_url`                                                        | scheme and host GLS gave you                                |
+| `path_prefix`                                                     | path before every operation, `/` for none                   |
+| `auth`                                                            | `basic` or `oauth2`                                         |
+| `username`, `password` or `password_file`                         | for `basic`                                                 |
+| `client_id`, `client_secret` or `client_secret_file`, `token_url` | for `oauth2`                                                |
+| `contact_id`                                                      | needed to create or validate shipments and to order pickups |
+
+A `*_file` key names a file that holds the secret and nothing else, by its absolute path. Prefer
+it to an inline secret.
+
+## The `.env` rule
+
+`.env` is searched upward from the working directory, so a file planted in a folder you happen to
+work in must not decide where your credentials go. `base_url`, `path_prefix`, `token_url` and
+`ca_file` are read from a `.env` only when that `.env` also holds the secret itself (`password` or
+`client_secret`, inline) that would be sent there. Otherwise building the settings fails. A
+`password_file` or `client_secret_file` in `.env` does not count. A service should set the
+destination in its environment or in a configuration file.
+
+## Other rules
+
+- Plain `http` is accepted only for a server on this machine.
+- `http.max_retries` applies to requests that change nothing. A request that may have created or
+  changed something is never sent again.
+
+## In code
+
+```python
+from lib_gls_api import create_client, load_settings
+
+settings = load_settings()  # every layer
+problems = settings.missing()  # every key a client needs and does not have
+client = create_client(settings)
+```
+
+`GlsSettings` can also be built directly, for example
+`GlsSettings.model_validate({"base_url": "https://shipit.example", ...})`.

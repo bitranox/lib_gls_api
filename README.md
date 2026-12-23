@@ -12,107 +12,75 @@
 [![Maintainability](https://qlty.sh/badges/041ba2c1-37d6-40bb-85a0-ec5a8a0aca0c/maintainability.svg)](https://qlty.sh/gh/bitranox/projects/lib_gls_api)
 [![security: bandit](https://img.shields.io/badge/security-bandit-yellow.svg)](https://github.com/PyCQA/bandit)
 
-A scaffold for backward-compatible (Python 3.10+) libraries that ship a registered CLI command,
-with a rich-click entry point, strict typing, and a full test-and-release pipeline already wired.
+A typed Python client and command line for the GLS ShipIT REST API: create shipments, get the
+labels and the data printed on them, track parcels, find parcel shops and order pickups.
 
-## Why a template
+This is not a product of GLS. You need your own ShipIT access and credentials from GLS.
 
-Starting a new Python library feels like it should be about the library. It almost never is.
-The first day goes on the scaffolding nobody brags about: which linter, which type checker, how
-the version number stays in step across three files, how a tag becomes a PyPI release, which
-Python versions you have quietly promised to keep working. None of that is the thing you set out
-to build, and all of it has to be right before the thing you set out to build can ship.
+## Why
 
-The tax on that work is invisible, which is exactly why people underprice it. A blank directory
-looks free. It is not. It is a stack of small decisions you will make in a hurry, slightly
-wrong, and then copy by hand into the next project, where you will make them slightly wrong
-again. A blank page is not a fresh start so much as a bill you have agreed to pay later.
+A parcel API is easy to call and easy to get wrong where it costs money: a request that is sent
+twice makes two parcels, and a lost answer leaves you not knowing whether there is one. This
+library never sends a request again that may have created or changed something, and every error
+of such a call says what is known about it.
 
-A template is the boring answer that settles the bill up front. You inherit a working set of
-defaults, tests green across five Python versions and three operating systems, strict typing, a
-lint/type/test/release pipeline behind a single `make` command, a CLI that already runs, so the
-only decisions left are the ones that are actually about your library. The point is not that
-these are the only good choices. The point is that they are already made and already wired
-together, so you get to disagree with one on purpose rather than rediscover all of them by
-accident.
+## Features
 
-So clone it, delete the parts you do not want, and spend day one on the problem you actually
-care about. That is the whole trick: make the sensible path the lazy one.
+- Typed models for every operation; a value that cannot be right is refused before it is sent.
+- One method, `ship`, for the common case: an address and weights give labels.
+- Labels as PDF, PNG or ZPL bytes, plus barcodes and routing data to print your own.
+- Shop delivery, shop return, pickup shipments, cash, insurance, hazardous goods and the other
+  services.
+- HTTP Basic and OAuth2 client credentials, layered configuration, secrets from files.
+- A command line with a `--json` envelope and exit codes for scripts and agents.
 
-## Quickstart
-
-### 1. Start a new library from this template
-
-The first thing you do is copy the template into a new directory named for your package, rename
-it to that package, and reset the git history to one fresh commit. The **directory name drives
-the rename**, so name it for your library first.
+## Installation
 
 ```bash
-# copy the template into a new dir named for your package
-git clone --depth 1 https://github.com/bitranox/lib_gls_api.git lib_wombat
-cd lib_wombat
-git remote remove origin      # detach from the template so nothing ever pushes back to it
-git branch -m master main     # new repos use main, not master
-
-# rename the project to your package (rename-project, run via uvx)
-./rename_dry.sh               # preview: rename-project --dry-run. Confirm every detected
-                              #   name and path reads "lib_wombat" before applying.
-./rename.sh                   # apply: rename-project --yes. Takes NO argument - the new name
-                              #   comes from the directory, so `./rename.sh lib_wombat` is wrong.
-
-# squash the template history into a single fresh commit
-./reset_git_history.sh        # with the remote removed above, this rewrites local history only
+uv add lib_gls_api                 # as a library
+uv tool install lib_gls_api        # the command lib-gls-api
 ```
 
-Now create your own empty GitHub repo, add it as `origin`, and push `main`. Removing the template
-remote first matters: `reset_git_history.sh` force-pushes to the first remote it finds, and right
-after a clone that would be the template itself.
+Python 3.11 or newer. More: [docs/installation.md](docs/installation.md).
 
-See [docs/development.md](docs/development.md) for the full develop-test-release flow (bmk).
+## Quick start
 
-### 2. Try the CLI and API
-
-To see what you get, install the template's own package from PyPI (uv recommended, plain `pip`
-works too):
+GLS gives you an address, a path prefix, credentials and a contact ID. Put them in the
+environment:
 
 ```bash
-uv pip install lib_gls_api
+export LIB_GLS_API___GLS__BASE_URL="https://shipit.example"
+export LIB_GLS_API___GLS__PATH_PREFIX="/backend/rs"
+export LIB_GLS_API___GLS__AUTH="basic"
+export LIB_GLS_API___GLS__USERNAME="user"
+export LIB_GLS_API___GLS__PASSWORD_FILE="/run/secrets/gls_password"
+export LIB_GLS_API___GLS__CONTACT_ID="your-contact-id"
+lib-gls-api health
 ```
-
-Run the CLI:
-
-```bash
-lib_gls_api hello     # -> Hello World
-lib_gls_api info      # print resolved package metadata
-lib_gls_api --help
-```
-
-Or run it without installing:
-
-```bash
-uvx lib_gls_api hello
-python -m lib_gls_api hello
-```
-
-Use it as a library:
 
 ```python
-import lib_gls_api as lib
+from lib_gls_api import Address, create_client, load_settings, save_labels
 
-lib.emit_greeting()  # writes "Hello World" to stdout
-lib.print_info()  # print the package metadata block
+to = Address(name1="Erika Example", street="Sample Street", street_number="1", zip_code="1010", city="Vienna", country_code="AT")
+
+with create_client(load_settings()) as gls:
+    created = gls.ship(to, weights=["2.5"], reference="ORDER-1")
+
+print(created.track_ids)
+save_labels(created, "labels")
 ```
 
-See [docs/usage.md](docs/usage.md) for the full command and API reference.
+Use a test system while you try things out: `create_shipment` and `ship` make real parcels on a
+production system.
 
 ## Documentation
 
-- [Installation](docs/installation.md)
-- [Usage](docs/usage.md)
-- [Development](docs/development.md)
-- [Module Reference](docs/systemdesign/module_reference.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
-- [Our stance on AI](ai-stance.md)
-- [AI transparency](ai-transparency.md)
-- [License](LICENSE)
+- [Configuration](docs/configuration.md): every key, the layers, secrets and the `.env` rule
+- [Shipments and labels](docs/shipments.md): services, parcel shops, returns, label formats
+- [Tracking and parcel shops](docs/tracking.md): find parcels, proof of delivery, shops, pickups
+- [Errors and outcomes](docs/errors.md): what to do after a failure
+- [Command line](docs/cli.md): commands, JSON envelope, exit codes
+- [Architecture](docs/systemdesign/module_reference.md): layers and their rules
+
+[Development](docs/development.md) - [Contributing](CONTRIBUTING.md) - [Changelog](CHANGELOG.md) -
+[AI transparency](ai-transparency.md) - [License](LICENSE)
