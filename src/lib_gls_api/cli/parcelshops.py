@@ -38,7 +38,7 @@ def get(ctx: click.Context, *, shop_id: str, as_json: bool) -> None:
     """Show one parcel shop."""
 
     def work() -> Result:
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             try:
                 return Result(client.parcel_shop(shop_id).model_dump(mode="json"))
             except NotFoundError:
@@ -67,7 +67,7 @@ def country(ctx: click.Context, *, country_code: str, target: str, overwrite: bo
         if not overwrite and path.exists():
             raise FileExistsError(errno.EEXIST, "the file exists", target)
         count = [0]
-        with client_of(ctx) as client, client.open_parcel_shops(country_code) as shops:
+        with client_of(ctx, changes=False) as client, client.open_parcel_shops(country_code) as shops:
             path.parent.mkdir(parents=True, exist_ok=True)
             write = atomic_write if overwrite else atomic_create
             write(path, chunks=_lines(shops, count), suffix=".tmp")
@@ -114,7 +114,7 @@ def address(ctx: click.Context, *, as_json: bool, **given: object) -> None:
 
     def work() -> Result:
         search = AddressSearch.model_validate(_search_fields(given))
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             found = client.parcel_shops_near_address(search)
         return Result([shop.model_dump(mode="json") for shop in found], no=not found)
 
@@ -133,7 +133,7 @@ def near(ctx: click.Context, *, as_json: bool, **given: object) -> None:
     def work() -> Result:
         given["distance_km"] = given["distance_km"] if given["distance_km"] is not None else 30
         search = LocationSearch.model_validate(_search_fields(given))
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             found = client.parcel_shops_near_location(search)
         return Result([shop.model_dump(mode="json") for shop in found], no=not found)
 

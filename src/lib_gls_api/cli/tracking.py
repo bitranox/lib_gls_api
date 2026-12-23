@@ -39,13 +39,13 @@ def track(ctx: click.Context, *, date_from: str | None, date_to: str | None, as_
         if date_from is None:
             if parcel is None:
                 raise click.UsageError("name the parcel, or give --from and --to")
-            with client_of(ctx) as client:
+            with client_of(ctx, changes=False) as client:
                 try:
                     return Result(client.parcel_details(parcel).model_dump(mode="json"))
                 except NotFoundError:
                     return Result(no=True, warnings=[_NOT_FOUND])
         first, last = day_of(date_from), day_of(date_to or "")
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             try:
                 found = client.find_parcels(date_from=first, date_to=last, parcel=parcel)
             except NotFoundError:
@@ -70,7 +70,7 @@ def pod(ctx: click.Context, *, target: str, overwrite: bool, as_json: bool, **gi
             raise click.UsageError("name the parcel, for example with --track-id")
         if not overwrite and Path(target).exists():
             raise click.UsageError("the file exists; pass --overwrite to replace it")
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             try:
                 proof = client.proof_of_delivery(parcel)
             except NotFoundError as error:

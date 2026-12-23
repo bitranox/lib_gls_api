@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 __all__ = ["HealthReport", "check_health"]
 
 _LONGEST_INFO = 200
+_UNAUTHORIZED = 401
 
 
 class HealthReport:
@@ -39,7 +40,8 @@ def check_health(settings: GlsSettings) -> HealthReport:
     """Ask GLS for tomorrow's parcels, and the version page when its path is set.
 
     An answer of success counts, and so does a refusal that carries a GLS code other than an
-    access refusal, because only an authenticated backend sends one.
+    access refusal, because only an authenticated backend sends one. HTTP 401 is always an access
+    refusal, whatever the code.
 
     Args:
         settings: The settings.
@@ -59,7 +61,7 @@ def check_health(settings: GlsSettings) -> HealthReport:
         except UnexpectedResponseError:
             report.warnings.append("GLS answered, but the answer cannot be read")
         except ApiError as error:
-            if error.code is None or isinstance(error, (AuthenticationError, PermissionDeniedError)):
+            if error.code is None or error.status == _UNAUTHORIZED or isinstance(error, (AuthenticationError, PermissionDeniedError)):
                 raise
             report.data["refusal_code"] = str(error.code)
         if settings.info_path is not None:

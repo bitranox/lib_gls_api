@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
 import rich_click as click
@@ -14,20 +13,23 @@ from pydantic import TypeAdapter, ValidationError
 from ..commands.partial import PartialError
 from ..composition import create_client
 from ..domain.errors import FieldProblem, GlsError, Outcome, RequestValueError, problem_line
+from ..models._base import RequestDate
 from ..typed_click import option
 from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, EXIT_YES, CliContext
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+    from datetime import date
 
     from ..client import GlsClient
     from ..config import GlsSettings
 
 __all__ = ["COMMAND", "GlsCommand", "Result", "client_of", "day_of", "json_option", "run", "settings_of"]
 
-_DAY = TypeAdapter(date)
-#: Set in ``ctx.meta`` once a client exists, from when on a request may have left.
-_OPENED = "lib_gls_api.client_opened"
+_DAY = TypeAdapter(RequestDate)
+#: Set in ``ctx.meta`` once a client exists, from when on a request may have left: what is then
+#: known about it when something other than GLS fails. None for a command that changes nothing.
+_OUTCOME = "lib_gls_api.outcome"
 _ERROR_FIELDS = ("operation", "status", "code", "field", "outcome", "references")
 
 
@@ -73,10 +75,18 @@ def settings_of(ctx: click.Context) -> GlsSettings:
     return context.environment.load(context.profile)
 
 
-def client_of(ctx: click.Context) -> GlsClient:
-    """Return a client built from the settings; the caller closes it."""
+def client_of(ctx: click.Context, *, changes: bool) -> GlsClient:
+    """Return a client built from the settings; the caller closes it.
+
+    Args:
+        ctx: The command's context.
+        changes: Whether the command changes something at GLS.
+
+    Returns:
+        The client.
+    """
     client = create_client(settings_of(ctx))
-    ctx.meta[_OPENED] = True
+    ctx.meta[_OUTCOME] = Outcome.UNKNOWN if changes else None
     return client
 
 
@@ -109,9 +119,10 @@ def run(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> Non
         _report_failure(name, {"type": "UsageError", "message": error.format_message()}, data=None, as_json=as_json)
     except (OSError, ValueError, ConfigError) as error:
         # ConfigError: a configuration file cannot be read. Without a client nothing was sent; with one, a failure that is no GlsError says nothing about GLS.
-        outcome = Outcome.UNKNOWN if ctx.meta.get(_OPENED) else Outcome.NOT_SENT
+        outcome = cast("Outcome | None", ctx.meta.get(_OUTCOME, Outcome.NOT_SENT))
         failure = _invalid(error) if isinstance(error, ValidationError) else _failure(error)
-        _report_failure(name, failure | {"outcome": str(outcome)}, data=None, as_json=as_json)
+        known = {} if outcome is None else {"outcome": str(outcome)}
+        _report_failure(name, failure | known, data=None, as_json=as_json)
     else:
         for warning in result.warnings:
             click.echo(f"warning: {_printable(warning)}", err=True)

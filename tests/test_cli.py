@@ -7,11 +7,13 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import rich_click as click
 from fake_gls import PREFIX, FakeServer, Reply, answer, make_settings, refusal, running_server
 from lib_layered_config import InvalidFormatError
 
 from lib_gls_api.cli import main
-from lib_gls_api.cli.context import CliEnvironment
+from lib_gls_api.cli.context import CliContext, CliEnvironment
+from lib_gls_api.cli.runner import COMMAND, Result, client_of, run
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -216,12 +218,70 @@ def test_shops_near_a_point_and_one_shop_that_is_not_there(capsys: pytest.Captur
 
 @pytest.mark.parametrize(
     ("reply", "code"),
-    [(answer({}), 0), (refusal("REFERENCED_OBJECT_NOT_FOUND"), 0), (refusal(None, status=401), 2), (refusal(None, status=404), 2)],
-    ids=["answered", "refused by the backend", "wrong login", "wrong path"],
+    [
+        (answer({}), 0),
+        (refusal("REFERENCED_OBJECT_NOT_FOUND"), 0),
+        (refusal(None, status=401), 2),
+        (refusal("INVALID_FIELD_VALUE", status=401), 2),
+        (refusal("SOMETHING_NEW", status=401), 2),
+        (refusal(None, status=404), 2),
+    ],
+    ids=["answered", "refused by the backend", "wrong login", "wrong login with a code", "wrong login with a new code", "wrong path"],
 )
 def test_health_passes_only_when_an_authenticated_backend_answered(reply: Reply, code: int) -> None:
     with running_server([reply]) as server:
         assert _run(server, "health") == code
+
+
+@pytest.mark.parametrize("day", ["0", "86400", "1766448000", "2027-01-04T00:00:00", "2027-01-04T00:00:00Z", " 2027-01-04", "2027-1-4", "2027-02-30"])
+@pytest.mark.parametrize(
+    "argv",
+    [("end-of-day", "DAY", "--yes"), ("track", "--from", "DAY", "--to", "DAY"), ("reprint", "--track-id", "ABCD1234", "--out", "OUT", "--created-on", "DAY")],
+    ids=["end-of-day", "track", "reprint"],
+)
+def test_a_day_is_a_date_and_nothing_else(argv: tuple[str, ...], day: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with running_server([answer({})]) as server:
+        assert _run(server, *(part.replace("DAY", day).replace("OUT", str(tmp_path)) for part in argv), "--json") == 2
+
+    assert server.requests == []
+    assert "must be a date, YYYY-MM-DD" in _envelope(capsys)["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("argv", "reply"),
+    [
+        (("pod", "--track-id", "ABCD1234", "--out", "FILE/x.pdf"), {"PODItem": {"TrackID": "ABCD1234", "ImageData": "JVBERg=="}}),
+        (("parcelshops", "country", "AT", "--out", "FILE/x.jsonl"), {"ParcelShop": [{"ParcelShopID": "040-1"}]}),
+    ],
+    ids=["pod", "country"],
+)
+def test_a_read_that_cannot_be_saved_has_no_outcome(argv: tuple[str, ...], reply: object, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "file").write_bytes(b"")
+    with running_server([answer(reply)]) as server:
+        assert _run(server, *(part.replace("FILE", str(tmp_path / "file")) for part in argv), "--json") == 2
+
+    assert len(server.requests) == 1
+    assert "outcome" not in _envelope(capsys)["error"]
+
+
+@pytest.mark.parametrize(("changes", "outcome"), [(True, "unknown"), (False, None)])
+def test_a_local_failure_after_the_client_was_opened(changes: bool, outcome: str | None, capsys: pytest.CaptureFixture[str]) -> None:
+    @click.command("probe", **COMMAND)
+    @click.pass_context
+    def probe(ctx: click.Context) -> None:
+        def work() -> Result:
+            with client_of(ctx, changes=changes):
+                raise OSError("the disk is full")
+
+        run(ctx, work, as_json=True)
+
+    with running_server([]) as server:
+        found = make_settings(server)
+        with pytest.raises(SystemExit) as caught:
+            probe.main([], obj=CliContext(environment=CliEnvironment(load=lambda _profile: found)))
+
+    assert caught.value.code == 2
+    assert _envelope(capsys)["error"].get("outcome") == outcome
 
 
 def test_health_shows_the_version_page(capsys: pytest.CaptureFixture[str]) -> None:

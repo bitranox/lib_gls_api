@@ -51,7 +51,8 @@ With `--json` one ASCII JSON object is printed:
 ```
 
 `error` can also hold `operation`, `status`, `code` and `field`. Read `error.outcome` before
-repeating a command that changes something: see [errors.md](errors.md). `cancel` with several
+repeating a command that changes something: see [errors.md](errors.md). A command that changes
+nothing has no `outcome` once its request may have left; it can always be repeated. `cancel` with several
 parcels has one outcome for all: `unknown` if one is unknown, else `completed` if one was
 cancelled; `data.parcels` and `data.failed` name each parcel, and `error.message` counts them. Label bytes are never in
 the output; `data.files` names the saved files. When a file cannot be saved, such as on a full disk,

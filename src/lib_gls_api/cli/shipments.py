@@ -52,7 +52,7 @@ def ship(ctx: click.Context, *, request: BinaryIO, directory: str, as_json: bool
         asked = read_request(request, operation="ship")
         stem = files["stem"]
         target = LabelTarget(directory, stem=None if stem is None else str(stem), overwrite=bool(files["overwrite"]), operation="ship")
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=True) as client:
             data, missing = target.keep(
                 lambda: client.create_shipment(
                     asked.shipment, printing=asked.printing, custom_content=asked.custom_content, return_options=asked.return_options
@@ -73,7 +73,7 @@ def validate(ctx: click.Context, *, request: BinaryIO, as_json: bool) -> None:
 
     def work() -> Result:
         asked = read_request(request, operation="validate")
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             report = client.validate_shipment(asked.shipment)
         return Result(report.model_dump(mode="json"), no=not report.valid or bool(report.issues))
 
@@ -91,7 +91,7 @@ def cancel(ctx: click.Context, *, track_ids: tuple[str, ...], as_json: bool) -> 
     """
 
     def work() -> Result:
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=True) as client:
             data, accepted = cancel_all(client, track_ids)
         return Result(data, no=not accepted)
 
@@ -120,7 +120,7 @@ def reprint(ctx: click.Context, *, directory: str, as_json: bool, **given: str |
             raise click.UsageError("--template needs --format")
         printing = None if label_format is None else ReturnLabels.of(label_format, template=template or "NONE")
         target = LabelTarget(directory, stem=stem, overwrite=overwrite, operation="reprint")
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=True) as client:
             data, missing = target.keep(lambda: client.reprint_parcel(parcel, created_on=day, printing=printing), expected=Expected())
         return Result(data, warnings=missing)
 
@@ -137,7 +137,7 @@ def update_weight(ctx: click.Context, *, weight: str, as_json: bool, **given: st
 
     def work() -> Result:
         parcel = _named(given)
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=True) as client:
             held = client.update_parcel_weight(parcel, weight=weight)
         return Result({"weight": str(held)}, no=held != Decimal(weight.strip()))
 
@@ -162,7 +162,7 @@ def allowed_services(ctx: click.Context, *, source: str, destination: str, conta
 
     def work() -> Result:
         places = _place(source), _place(destination)
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=False) as client:
             found = client.allowed_services(*places, contact_id=contact_id)
         return Result(found.model_dump(mode="json"), no=not (found.products or found.services))
 
@@ -181,7 +181,7 @@ def end_of_day(ctx: click.Context, *, day: str, yes: bool, as_json: bool) -> Non
         if not yes:
             raise click.UsageError("this closes the day for every shipper this login can use and cannot be undone; pass --yes")
         closed = day_of(day)
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=True) as client:
             return Result(client.end_of_day(closed).model_dump(mode="json"))
 
     run(ctx, work, as_json=as_json)
@@ -204,7 +204,7 @@ def pickup(ctx: click.Context, *, as_json: bool, **order: object) -> None:
         wanted = {key: value for key, value in order.items() if value is not None}
         wanted["hazardous_goods"] = wanted.get("hazardous_goods") or None
         asked = PickupOrder.model_validate(wanted)
-        with client_of(ctx) as client:
+        with client_of(ctx, changes=True) as client:
             return Result(client.order_pickup(asked).model_dump(mode="json"))
 
     run(ctx, work, as_json=as_json)
