@@ -15,11 +15,25 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
+from functools import cache
 from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
 from uuid import UUID
 
 import pydantic_core
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, ValidationInfo, ValidatorFunctionWrapHandler, WrapValidator
+from pydantic import (
+    AfterValidator,
+    AliasChoices,
+    AliasPath,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+    model_validator,
+)
 
 from ..adapters.wire import read_json
 from ..domain.errors import FieldProblem, problem_line
@@ -55,6 +69,7 @@ __all__ = [
     "Text255",
     "TrackId",
     "Weight",
+    "WeightInput",
     "as_day",
     "as_fields",
     "as_items",
@@ -284,7 +299,11 @@ Count = Annotated[int, Field(strict=True, ge=1, le=999_999)]
 Flag = Annotated[bool, Field(strict=True)]
 
 
-def read_weight(value: Decimal | float | str) -> Decimal:
+#: A weight in kilograms; a float is read through its shortest text form.
+WeightInput = Decimal | float | str
+
+
+def read_weight(value: WeightInput) -> Decimal:
     """Return the weight of a parcel.
 
     Args:
@@ -380,6 +399,39 @@ class AnswerModel(BaseModel):
     """
 
     model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True, validate_by_name=True, validate_by_alias=True, ser_json_bytes="base64")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _keys_in_any_case(cls, value: object) -> object:
+        """Give each key the spelling this model reads: GLS's samples and specification differ."""
+        if not isinstance(value, dict):
+            return cast("object", value)
+        known = _known_keys(cls)
+        found: dict[str, object] = {}
+        for key, item in cast("dict[str, object]", value).items():
+            name = key if key in known.values() else known.get(key.casefold(), key)
+            found.setdefault(name, item)
+        return found
+
+
+@cache
+def _known_keys(model: type[BaseModel]) -> dict[str, str]:
+    """Return every key ``model`` reads, by its casefolded form; the first spelling wins."""
+    keys: dict[str, str] = {}
+    for name, field in model.model_fields.items():
+        for key in (*_alias_keys(field.validation_alias), name):
+            keys.setdefault(key.casefold(), key)
+    return keys
+
+
+def _alias_keys(alias: str | AliasPath | AliasChoices | None) -> list[str]:
+    if alias is None:
+        return []
+    if isinstance(alias, str):
+        return [alias]
+    if isinstance(alias, AliasPath):
+        return [str(alias.path[0])]
+    return [key for choice in alias.choices for key in _alias_keys(choice)]
 
 
 def _lenient(value: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:

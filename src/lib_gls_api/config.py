@@ -384,6 +384,8 @@ def load_settings(config: Config | None = None) -> GlsSettings:
 #: The keys that decide where a credential goes and whose certificate is trusted there.
 _TRUST_KEYS = ("base_url", "path_prefix", "token_url", "ca_file")
 _SECRET_KEYS = ("password", "password_file", "client_secret", "client_secret_file")
+#: The secrets a ``.env`` can bring with it. A ``*_file`` key only names a file of this machine.
+_INLINE_SECRET_KEYS = ("password", "client_secret")
 
 
 def _from_dotenv(config: Config, key: str) -> bool:
@@ -395,10 +397,11 @@ def _refuse_redirection(config: Config, settings: GlsSettings) -> None:
     """Refuse a ``.env`` that redirects a credential.
 
     ``.env`` is searched upward from the working directory, so any folder above can hold one. It
-    may say where to send a credential only when it brings that credential with it.
+    may say where to send a credential only when it holds that credential itself; naming a file is
+    not holding it, or a planted ``.env`` could send any local file wherever it likes.
     """
     secrets = [key for key in _SECRET_KEYS if getattr(settings, key) is not None]
-    if secrets and all(_from_dotenv(config, key) for key in secrets):
+    if secrets and all(key in _INLINE_SECRET_KEYS and _from_dotenv(config, key) for key in secrets):
         return
     problems = [
         FieldProblem(field=f"gls.{key}", message="comes from a .env file that does not also hold the credential")

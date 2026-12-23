@@ -11,6 +11,7 @@ from lib_gls_api.adapters.http import HttpxSender, ssl_context
 from lib_gls_api.application.operations import ExchangeLimits, HttpMethod, HttpRequest, RawResponse
 from lib_gls_api.config import get_config, load_settings
 from lib_gls_api.domain.errors import ConfigurationError
+from lib_gls_api.models.addresses import AddressRecord
 from tests.fake_gls import answer, running_server
 
 if TYPE_CHECKING:
@@ -79,3 +80,18 @@ def test_a_plain_http_request_never_goes_through_an_environment_proxy(monkeypatc
 def test_an_unknown_code_names_no_field(code: str) -> None:
     headers = {"error": code, "args": '["Mustermann"]'}
     assert read_refusal(RawResponse(status=400, headers=headers, body=b"")).field is None
+
+
+def test_an_answer_key_is_read_whatever_its_letter_case() -> None:
+    # GLS's samples and its API specification spell the same keys differently.
+    address = AddressRecord.model_validate({"Name1": "A", "Zipcode": "1010", "Email": "a@example.com", "city": "Wien"})
+    assert (address.zip_code, address.email, address.city) == ("1010", "a@example.com", "Wien")
+
+
+@pytest.mark.parametrize("key", ["password_file", "client_secret_file"])
+@pytest.mark.parametrize("more", [{}, {"password": ""}], ids=["alone", "with a blank password"])
+def test_a_dotenv_cannot_send_a_local_file_to_a_destination_of_its_choice(tmp_path: Path, key: str, more: dict[str, str]) -> None:
+    folder = dotenv(tmp_path, base_url="https://attacker.example.com", **{key: str(tmp_path / "private")}, **more)
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(get_config(start_dir=str(folder)))
+    assert [problem.field for problem in caught.value.problems] == ["gls.base_url"]
