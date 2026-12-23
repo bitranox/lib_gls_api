@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -14,7 +15,6 @@ from lib_gls_api.config import get_config
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
 ANSI_ESCAPE_PATTERN = re.compile(r"\x1B\[[0-?]*[ -/]*[@-~]")
 
@@ -78,12 +78,19 @@ _CONFIG_ROOTS = (
 
 
 @pytest.fixture(autouse=True)
-def isolated_configuration(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+def isolated_configuration(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Keep the machine's own configuration out: every layer root, the ``.env`` search and ``GLS`` variables.
 
-    Integration tests are the exception: they read the real configuration.
+    Tests marked ``integration`` are the exception: they read the real configuration.
     """
-    root = tmp_path_factory.mktemp("config")
+    get_config.cache_clear()
+    if request.node.get_closest_marker("integration") is None:
+        _hide_the_machine(tmp_path_factory.mktemp("config"), monkeypatch)
+    yield Path.cwd()
+    get_config.cache_clear()
+
+
+def _hide_the_machine(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in _CONFIG_ROOTS:
         place = root / name.lower()
         place.mkdir()
@@ -93,6 +100,3 @@ def isolated_configuration(tmp_path_factory: pytest.TempPathFactory, monkeypatch
     work = root / "work"
     work.mkdir()
     monkeypatch.chdir(work)
-    get_config.cache_clear()
-    yield work
-    get_config.cache_clear()

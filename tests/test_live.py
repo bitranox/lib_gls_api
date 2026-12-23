@@ -1,18 +1,18 @@
 """The real ShipIT test system. Creates a parcel, reads it back and cancels it.
 
-Runs only with ``LIB_GLS_API_LIVE=1`` and settings (``.env`` or the environment) whose
-``base_url`` names a sandbox or test system, so no run can create a parcel in production.
+Runs only with ``LIB_GLS_API_LIVE=1``. The settings (``.env`` or the environment) must then hold a
+``base_url`` that names a sandbox or test system (see :mod:`live_guard`), or every test fails.
 """
 
 from __future__ import annotations
 
 import os
-import urllib.parse
 import uuid
 from datetime import date
 from typing import TYPE_CHECKING
 
 import pytest
+from live_guard import names_a_test_system
 
 from lib_gls_api import (
     Address,
@@ -32,17 +32,14 @@ if TYPE_CHECKING:
 
 pytestmark = [pytest.mark.integration, pytest.mark.local_only, pytest.mark.os_agnostic]
 
-_TEST_HOSTS = ("sandbox", "test")
-
 
 @pytest.fixture
 def gls() -> Iterator[GlsClient]:
     if os.environ.get("LIB_GLS_API_LIVE") != "1":
         pytest.skip("set LIB_GLS_API_LIVE=1 to run against the GLS test system")
     settings = load_settings()
-    host = urllib.parse.urlsplit(settings.base_url or "").hostname or ""
-    if not any(word in host for word in _TEST_HOSTS):
-        pytest.skip("base_url does not name a sandbox or test system")
+    if not names_a_test_system(settings.base_url or ""):
+        pytest.fail("base_url does not name a sandbox or test system")
     with create_client(settings) as client:
         yield client
 
@@ -57,30 +54,31 @@ def test_a_shipment_from_validation_to_cancellation(gls: GlsClient, tmp_path: Pa
     shipment = parcel_shipment(_receiver(), weights=["2.5"], reference=reference)
 
     report = gls.validate_shipment(shipment)
-    assert report.valid, [(issue.rule, issue.location) for issue in report.issues]
+    found = [(issue.rule, issue.location) for issue in report.issues]
+    assert (report.valid, found) == (True, [])
 
     created = gls.create_shipment(shipment, printing=ReturnLabels.pdf())
-    (parcel,) = created.parcels
     try:
+        (parcel,) = created.parcels
         (label, *_) = save_labels(created, tmp_path)
         assert label.read_bytes().startswith(b"%PDF")
         assert parcel.barcodes.primary_2d
         assert parcel.routing.tour
-        found = gls.find_parcels(date_from=date.today(), date_to=date.today())
-        assert parcel.track_id in {item.track_id for item in found}
+        today = gls.find_parcels(date_from=date.today(), date_to=date.today())
+        assert parcel.track_id in {item.track_id for item in today}
         assert gls.parcel_details(ParcelIdentifier(track_id=parcel.track_id)).track_id == parcel.track_id
     finally:
-        assert gls.cancel_parcel(parcel.track_id).accepted
+        assert gls.cancel_shipment(created).accepted
 
 
 def test_gls_reads_the_email_field(gls: GlsClient) -> None:
     # A server that ignores a key it does not know would accept this shipment: then the name of
-    # the field is wrong.
+    # the field is wrong. The test above shows that GLS finds nothing in a good shipment.
     address = _receiver().model_copy(update={"email": "not-an-address"})
 
     report = gls.validate_shipment(parcel_shipment(address, weights=["2.5"], reference="live-email"))
 
-    assert not report.valid or report.issues
+    assert any("email" in (issue.location or "").lower() for issue in report.issues), report.issues
 
 
 def test_parcel_shops_near_a_point(gls: GlsClient) -> None:
