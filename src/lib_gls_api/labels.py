@@ -19,7 +19,6 @@ __all__ = ["SavedLabels", "save_document", "save_labels", "save_what_can_be_save
 _STEM = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _NOT_IN_A_STEM = re.compile(r"[^A-Za-z0-9_-]")
 _LONGEST_STEM = 100
-_TEMPORARY = ".tmp"
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +67,7 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
     contents = tuple(zip(targets, (document.data for document in created.documents), strict=True))
     if overwrite:
         for target, data in contents:
-            atomic_write(target, chunks=(data,), suffix=_TEMPORARY)
+            atomic_write(target, chunks=(data,))
     else:
         _create_all(contents)
     return targets
@@ -94,7 +93,7 @@ def save_what_can_be_saved(created: CreatedShipment, directory: Path, *, stem: s
     for place, (target, document) in enumerate(zip(_targets(created, directory, stem=stem), created.documents, strict=True)):
         try:
             directory.mkdir(parents=True, exist_ok=True)
-            write(target, chunks=(document.data,), suffix=_TEMPORARY)
+            write(target, chunks=(document.data,))
         except OSError as error:
             unsaved.append((place, error))
         else:
@@ -122,7 +121,7 @@ def save_document(document: PrintedDocument | ProofOfDelivery, path: str | Path,
         _refuse_existing(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     write = atomic_write if overwrite else atomic_create
-    write(target, chunks=(document.data,), suffix=_TEMPORARY)
+    write(target, chunks=(document.data,))
     return target
 
 
@@ -136,7 +135,7 @@ def _create_all(contents: tuple[tuple[Path, bytes], ...]) -> None:
     made: list[Path] = []
     try:
         for target, data in contents:
-            atomic_create(target, chunks=(data,), suffix=_TEMPORARY)
+            atomic_create(target, chunks=(data,))
             made.append(target)
     except OSError:
         for target in made:

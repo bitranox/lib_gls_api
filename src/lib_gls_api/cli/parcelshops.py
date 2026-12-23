@@ -70,7 +70,7 @@ def country(ctx: click.Context, *, country_code: str, target: str, overwrite: bo
         with client_of(ctx, changes=False) as client, client.open_parcel_shops(country_code) as shops:
             path.parent.mkdir(parents=True, exist_ok=True)
             write = atomic_write if overwrite else atomic_create
-            write(path, chunks=_lines(shops, count), suffix=".tmp")
+            write(path, chunks=_lines(shops, count))
         return Result({"shops": count[0], "file": target}, no=count[0] == 0)
 
     run(ctx, work, as_json=as_json)

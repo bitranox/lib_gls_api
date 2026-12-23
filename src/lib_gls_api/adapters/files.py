@@ -14,10 +14,10 @@ if TYPE_CHECKING:
 __all__ = ["atomic_create", "atomic_write"]
 
 
-def atomic_write(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
-    """Write ``chunks`` to ``target`` through a temporary file beside it; return the byte count.
+def atomic_write(target: Path, *, chunks: Iterable[bytes]) -> None:
+    """Write ``chunks`` to ``target`` through a temporary file beside it.
 
-    The temporary file (``.<target name>.<random><suffix>``) gets a fresh random name and is
+    The temporary file (``.<target name>.<random>.tmp``) gets a fresh random name and is
     created exclusively (never through a link someone planted). On POSIX it is mode 0600,
     readable by its owner only, and the replaced target takes that mode. On Windows the mode
     sets no access list: the file takes its folder's, on every Python release.
@@ -29,10 +29,6 @@ def atomic_write(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
     Args:
         target: The file to replace.
         chunks: The new content.
-        suffix: The temporary file's name ending, such as ``".tmp"``.
-
-    Returns:
-        The number of bytes written.
 
     Raises:
         OSError: The folder cannot be written, or reading ``chunks`` or the rename failed.
@@ -40,21 +36,19 @@ def atomic_write(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
     Examples:
         >>> import tempfile
         >>> folder = Path(tempfile.mkdtemp())
-        >>> atomic_write(folder / "a.txt", chunks=[b"ab", b"c"], suffix=".tmp")
-        3
-        >>> sorted(path.name for path in folder.iterdir())
-        ['a.txt']
+        >>> atomic_write(folder / "a.txt", chunks=[b"ab", b"c"])
+        >>> [(path.name, path.read_bytes()) for path in folder.iterdir()]
+        [('a.txt', b'abc')]
     """
-    temporary, handle = _temporary(target, suffix=suffix)
+    temporary, handle = _temporary(target)
     try:
-        written = _fill(handle, chunks)
+        _fill(handle, chunks)
         temporary.replace(target)
     finally:
         temporary.unlink(missing_ok=True)
-    return written
 
 
-def atomic_create(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
+def atomic_create(target: Path, *, chunks: Iterable[bytes]) -> None:
     """Like :func:`atomic_write`, but never over an existing file, also one that appears meanwhile.
 
     The temporary file is published with a hard link, which fails when the target exists. A file
@@ -63,18 +57,14 @@ def atomic_create(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
     Args:
         target: The file to create.
         chunks: The content.
-        suffix: The temporary file's name ending.
-
-    Returns:
-        The number of bytes written.
 
     Raises:
         FileExistsError: The target exists.
         OSError: The folder cannot be written, or reading ``chunks`` failed.
     """
-    temporary, handle = _temporary(target, suffix=suffix)
+    temporary, handle = _temporary(target)
     try:
-        written = _fill(handle, chunks)
+        _fill(handle, chunks)
         try:
             os.link(temporary, target)
         except FileExistsError:
@@ -83,23 +73,19 @@ def atomic_create(target: Path, *, chunks: Iterable[bytes], suffix: str) -> int:
             _copy_into_new(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
-    return written
 
 
-def _temporary(target: Path, *, suffix: str) -> tuple[Path, int]:
+def _temporary(target: Path) -> tuple[Path, int]:
     # mkstemp: O_CREAT | O_EXCL (O_NOFOLLOW where the OS has it), binary, mode 0600, a random
     # name; each write, also of one target from two threads, writes its own file.
-    handle, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=suffix)
+    handle, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
     return Path(name), handle
 
 
-def _fill(handle: int, chunks: Iterable[bytes]) -> int:
-    written = 0
+def _fill(handle: int, chunks: Iterable[bytes]) -> None:
     with os.fdopen(handle, "wb") as out:
         for chunk in chunks:
             out.write(chunk)
-            written += len(chunk)
-    return written
 
 
 def _copy_into_new(source: Path, target: Path) -> None:
