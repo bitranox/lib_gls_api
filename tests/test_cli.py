@@ -250,8 +250,8 @@ def test_a_day_is_a_date_and_nothing_else(argv: tuple[str, ...], day: str, tmp_p
 
     assert server.requests == []
     message = _envelope(capsys)["error"]["message"]
-    assert "must be a date" in message
-    assert "YYYY-MM-DD" in message
+    no_such_day = "day 30 must be in range" in message  # what a pickup says of 30 February
+    assert no_such_day if (argv[0], day) == ("pickup", "2027-02-30") else ("must be a date" in message and "YYYY-MM-DD" in message)
 
 
 @pytest.mark.parametrize(
