@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from lib_gls_api.domain.enums import (
     BarcodeContentType,
@@ -24,7 +24,7 @@ from lib_gls_api.domain.enums import (
     TemplateSet,
 )
 from lib_gls_api.models import addresses, operations, parcelshops, pickups, services, shipments
-from lib_gls_api.models._base import read_weight
+from lib_gls_api.models._base import Weight
 from lib_gls_api.models.addresses import Address, Consignee, Place, Shipper
 from lib_gls_api.models.checks import printing_problems, reference_problems, shipment_problems
 from lib_gls_api.models.operations import ParcelIdentifier
@@ -540,7 +540,7 @@ def test_pin_and_birth_date_stay_out_of_repr() -> None:
 )
 def test_a_weight_is_sent_in_plain_notation(value: Any, text: str) -> None:
     assert Parcel(weight=value).wire() == {"Weight": text}
-    assert format(read_weight(value), "f") == text
+    assert format(TypeAdapter[Decimal](Weight).validate_python(value), "f") == text
 
 
 @pytest.mark.parametrize(
@@ -552,7 +552,7 @@ def test_a_weight_gls_would_refuse_is_refused(value: Any) -> None:
     with pytest.raises(ValidationError):
         Parcel(weight=value)
     with pytest.raises(ValueError, match=r"must|may"):
-        read_weight(value)
+        TypeAdapter(Weight).validate_python(value)
 
 
 def test_a_huge_whole_number_is_refused_without_being_printed() -> None:

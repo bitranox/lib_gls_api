@@ -1,4 +1,4 @@
-"""Module entry stories ensuring `python -m` mirrors the CLI."""
+"""``python -m lib_gls_api`` runs the command line, with its exit codes."""
 
 from __future__ import annotations
 
@@ -6,8 +6,6 @@ import runpy
 import sys
 
 import pytest
-
-from lib_gls_api import cli as cli_mod
 
 
 @pytest.mark.os_agnostic
@@ -31,9 +29,3 @@ def test_when_module_entry_meets_a_usage_error_it_exits_with_two(monkeypatch: py
 
     assert exc.value.code == 2
     assert "No such command" in capsys.readouterr().err
-
-
-@pytest.mark.os_agnostic
-def test_when_module_entry_imports_cli_the_alias_stays_intact() -> None:
-    """CLI name should be accessible."""
-    assert hasattr(cli_mod.cli, "name")

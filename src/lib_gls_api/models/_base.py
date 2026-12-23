@@ -90,7 +90,6 @@ __all__ = [
     "plain_number",
     "read_answer",
     "read_value",
-    "read_weight",
     "report_unread",
     "to_json_bytes",
     "wire_value",
@@ -335,25 +334,6 @@ Flag = Annotated[bool, Field(strict=True)]
 
 #: A weight in kilograms; a float is read through its shortest text form.
 WeightInput = Decimal | float | str
-
-
-def read_weight(value: WeightInput) -> Decimal:
-    """Return the weight of a parcel.
-
-    Args:
-        value: Kilograms as a number or as plain text.
-
-    Returns:
-        The weight.
-
-    Raises:
-        ValueError: It is no plain number, not above 0.10, or has more than 2 decimals.
-
-    Examples:
-        >>> read_weight(2.5), read_weight("12.50")
-        (Decimal('2.5'), Decimal('12.50'))
-    """
-    return _heavy_enough(_two_decimals(_decimal(value)))
 
 
 # --- both --------------------------------------------------------------------------------------

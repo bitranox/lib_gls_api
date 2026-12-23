@@ -1,4 +1,4 @@
-"""Metadata tales celebrating the pinned project portrait."""
+"""The package metadata: ``pyproject.toml`` and ``__init__conf__`` agree, and ``info`` prints them."""
 
 from __future__ import annotations
 
