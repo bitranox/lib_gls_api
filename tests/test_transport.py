@@ -201,6 +201,28 @@ def test_a_write_refused_for_its_token_is_not_sent_again(spec: OperationSpec) ->
     assert server.requests[3].headers["authorization"] == "Bearer two"
 
 
+@pytest.mark.parametrize("spec", [FIND_PARCELS, CREATE_SHIPMENT], ids=lambda spec: spec.name)
+def test_a_refused_new_token_points_at_the_app(spec: OperationSpec) -> None:
+    replies: list[Behaviour] = [token("one"), refusal(None, status=401), token("two"), refusal(None, status=401)]
+    with running_server(replies) as server:
+        error = _fails(_transport(server, auth="oauth2"), spec)
+    assert isinstance(error, AuthenticationError)
+    assert (error.status, error.code) == (401, None)
+    assert error.outcome is (None if spec.repeatable else Outcome.REFUSED)
+    assert "ask GLS to link the app" in str(error)
+
+
+@pytest.mark.parametrize(("auth", "code"), [("basic", None), ("oauth2", "SOMETHING_NEW")])
+def test_another_access_refusal_does_not_point_at_the_app(auth: str, code: str | None) -> None:
+    refused = refusal(code, status=401)
+    replies: list[Behaviour] = [refused] if auth == "basic" else [token("one"), refused, token("two"), refused]
+    with running_server(replies) as server:
+        error = _fails(_transport(server, auth=auth), FIND_PARCELS)
+    assert isinstance(error, AuthenticationError)
+    assert error.code == code
+    assert "link the app" not in str(error)
+
+
 @each_write
 def test_a_write_answered_above_the_size_limit_was_carried_out(spec: OperationSpec) -> None:
     with running_server([Reply(body=b"x" * 5000), *[answer({})] * 5]) as server:

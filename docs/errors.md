@@ -69,5 +69,10 @@ when the library refuses a value or the configuration, it is `not_sent` there to
 | `UnexpectedResponseError`                                         | an answer the library cannot read                                                               |
 | `EndOfDayIncompleteError`                                         | some parcels were not closed; `track_ids`                                                       |
 
+An `AuthenticationError` that names `token_request` comes from the token URL: check the client ID and
+the secret. When it names another operation and says that ShipIT refused the token, the token URL
+accepted the credentials, but GLS has probably not linked the app to your ShipIT account yet; see
+[configuration.md](configuration.md#the-gls-sandbox).
+
 Messages hold no secrets, names or addresses, unless a reference of yours does. `ApiError.gls_message` holds GLS's own text, which
 can repeat them: do not log it.

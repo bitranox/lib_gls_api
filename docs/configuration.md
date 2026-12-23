@@ -45,6 +45,23 @@ A profile without files is no error: its keys are just not set.
 A `*_file` key names a file that holds the secret and nothing else, by its absolute path. Prefer
 it to an inline secret.
 
+## The GLS sandbox
+
+An app from the [GLS developer portal](https://dev-portal.gls-group.net) with the API "ShipIT-Farm"
+uses these values for the sandbox:
+
+```toml
+[gls]
+base_url = "https://api-sandbox.gls-group.net"
+path_prefix = "/shipit-farm/v1/backend/rs"
+auth = "oauth2"
+token_url = "https://api-sandbox.gls-group.net/oauth2/v2/token"
+```
+
+The portal can show the API as enabled while every call is still refused with HTTP 401. GLS probably
+still has to link the app to your ShipIT account: send your GLS contact the App ID and your customer
+number, never the secret, and ask for the contact ID. Then run `lib-gls-api health`.
+
 ## The `.env` rule
 
 `.env` is searched upward from the working directory, so a file planted in a folder you happen to

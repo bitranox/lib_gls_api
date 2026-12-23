@@ -11,7 +11,7 @@ import logging
 import math
 import re
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from ..application.handover import Handover, SendRecord
@@ -29,12 +29,14 @@ from ..application.operations import (
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import (
     ApiError,
+    AuthenticationError,
     CompletedButUnreadableError,
     FieldProblem,
     GlsError,
     NetworkError,
     Outcome,
     OutcomeUnknownError,
+    Refusal,
     RequestTimeoutError,
     SendState,
     ServerError,
@@ -53,7 +55,6 @@ if TYPE_CHECKING:
     from ..application.operations import OperationRequest
     from ..application.ports import Authenticator, Clock, HttpSender
     from ..application.retry import RetryPolicy
-    from ..domain.errors import Refusal
     from .call_budget import CallBudget
 
 __all__ = ["GlsEndpoint", "ShipItTransport", "TransportPolicy"]
@@ -71,6 +72,7 @@ _SERVER_ERRORS = range(500, 600)
 #: it would likely turn a certain "not sent" into "unknown".
 _LEAST_TIME_FOR_A_WRITE = 0.5
 _CANCELLED_BEFORE = "An earlier cancellation of the same parcel is a possible cause"
+_APP_NOT_LINKED = "the token URL issued this token, but ShipIT refused it; ask GLS to link the app to your ShipIT account"
 _PROVES_NOTHING = "At GLS, finding no parcel does not prove that there is none"
 
 _logger = logging.getLogger("lib_gls_api")
@@ -233,9 +235,11 @@ class ShipItTransport:
                 found = self._attempt(call, authorization=authorization, budget=budget)
                 if not isinstance(found, _Failed):
                     return found
-                if _is_unauthorized(found.error) and self.authenticator.refused(authorization) and call.request.spec.repeatable and not renewed:
-                    renewed = True
-                    continue
+                if _is_unauthorized(found.error) and self.authenticator.refused(authorization):
+                    if call.request.spec.repeatable and not renewed:
+                        renewed = True
+                        continue
+                    found = replace(found, error=_token_refused(found.error))
                 retry += 1
                 self._wait(found, call=call, retry=retry, budget=budget)
 
@@ -322,6 +326,14 @@ def _named(request: OperationRequest) -> str:
 
 def _is_unauthorized(error: GlsError) -> bool:
     return isinstance(error, ApiError) and error.status == _UNAUTHORIZED
+
+
+def _token_refused(error: GlsError) -> GlsError:
+    """Return the refusal of an issued token with its likely cause; one with a GLS code speaks for itself."""
+    if not isinstance(error, AuthenticationError) or error.code is not None:
+        return error
+    refusal = Refusal(status=error.status, field=error.field, message=error.gls_message, args=error.gls_args)
+    return AuthenticationError(error.operation, refusal=refusal, outcome=error.outcome, detail=_APP_NOT_LINKED)
 
 
 def _read_failed(request: OperationRequest, failure: ExchangeFailedError) -> _Failed:
