@@ -14,7 +14,7 @@ import rich_click as click
 from .. import __init__conf__
 from ..typed_click import option, version_option
 from . import shipments, tracking
-from .context import CLICK_CONTEXT_SETTINGS, CliContext, CliEnvironment
+from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, CliContext, CliEnvironment
 from .health import health
 from .parcelshops import parcelshops
 
@@ -130,6 +130,12 @@ def _escaping_streams() -> Generator[None]:
             stream.reconfigure(errors=errors)
 
 
+def _exit_code(error: BaseException) -> int:
+    """Return the library's code for ``error``, but never the one that means "the answer is no"."""
+    code = lib_cli_exit_tools.handle_cli_exception(error)
+    return EXIT_ERROR if code == EXIT_NO and not isinstance(error, SystemExit) else code
+
+
 def main(argv: Sequence[str] | None = None, *, environment: CliEnvironment | None = None) -> int:
     """Run the command line and return the exit code.
 
@@ -140,7 +146,7 @@ def main(argv: Sequence[str] | None = None, *, environment: CliEnvironment | Non
 
     Returns:
         0 for done or yes, 1 when the answer is no, 2 for an error; an unexpected exception gets
-        the code ``lib_cli_exit_tools`` maps it to.
+        the code ``lib_cli_exit_tools`` maps it to, or 2 where that would be 1.
 
     Examples:
         >>> main(["info"])  # doctest: +ELLIPSIS
@@ -149,4 +155,4 @@ def main(argv: Sequence[str] | None = None, *, environment: CliEnvironment | Non
         0
     """
     with _escaping_streams(), lib_cli_exit_tools.config_overrides(traceback=False, traceback_force_color=False):
-        return lib_cli_exit_tools.run_cli(_bound(environment), argv=argv, prog_name=__init__conf__.shell_command)
+        return lib_cli_exit_tools.run_cli(_bound(environment), argv=argv, prog_name=__init__conf__.shell_command, exception_handler=_exit_code)

@@ -44,7 +44,8 @@ reference, which `ship` refuses.
 
 ## For scripts
 
-Exit codes: `0` done or yes, `1` the call worked and the answer is no, `2` an error. The answer is no
+Exit codes: `0` done or yes, `1` the call worked and the answer is no, `2` an error;
+a defect in the program ends with `2` or a higher code, never with `1`. The answer is no
 when:
 
 - `validate`: GLS calls the shipment not valid, or lists an issue;

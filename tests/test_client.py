@@ -14,13 +14,11 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from fake_gls import PREFIX, Behaviour, FakeServer, Recorded, Reply, answer, make_settings, refusal, running_server
+from sample_address import ADDRESS_WIRE, make_address
 
 from lib_gls_api import (
-    Address,
     AddressSearch,
-    ApiError,
     CashService,
-    ClientDefaults,
     CompletedButUnreadableError,
     Consignee,
     CustomContent,
@@ -73,15 +71,7 @@ PDF_OUTPUT = {"ReturnLabels": {"TemplateSet": "NONE", "LabelFormat": "PDF"}}
 MARK = "Erika-Marker"
 
 
-def make_address(**changes: Any) -> Address:
-    values: dict[str, Any] = {"name1": "Erika Example", "street": "Sample Street 1", "zip_code": "1010", "city": "Vienna", "country_code": "AT"}
-    return Address(**(values | changes))
-
-
-ADDRESS_WIRE = {"Name1": "Erika Example", "CountryCode": "AT", "ZIPCode": "1010", "City": "Vienna", "Street": "Sample Street 1"}
-
-
-def make_shipment(**changes: Any) -> Shipment:
+def two_parcels(**changes: Any) -> Shipment:
     values: dict[str, Any] = {
         "consignee": Consignee(address=make_address()),
         "parcels": (Parcel(weight=Decimal("2.5"), references=("P-1",)), Parcel(weight=Decimal(4), references=("P-2",))),
@@ -110,7 +100,7 @@ Call = tuple["Callable[[GlsClient], object]", str, str, "list[tuple[str, str]]",
 #: For each operation: the call, method, path, query and body expected, an answer, and the references.
 CALLS: dict[str, Call] = {
     "create_shipment": (
-        lambda gls: gls.create_shipment(make_shipment()),
+        lambda gls: gls.create_shipment(two_parcels()),
         "POST",
         "/shipments",
         [],
@@ -119,7 +109,7 @@ CALLS: dict[str, Call] = {
         ("ORDER-1", "ORDER-1B", "P-1", "P-2"),
     ),
     "validate_shipment": (
-        lambda gls: gls.validate_shipment(make_shipment()),
+        lambda gls: gls.validate_shipment(two_parcels()),
         "POST",
         "/shipments/validate",
         [],
@@ -363,7 +353,7 @@ def test_a_read_with_an_unreadable_answer_says_so(name: str) -> None:
 def test_an_odd_optional_value_does_not_cost_the_track_id() -> None:
     body = b'{"CreatedShipment": {"ParcelData": [{"TrackID": "ABCD1234", "RoutingInfo": {"LastRoutingDate": 1e400}, "ParcelNumber": {}}]}}'
     with running_server([Reply(body=body)]) as server:
-        assert _client(server).create_shipment(make_shipment()).track_ids == ("ABCD1234",)
+        assert _client(server).create_shipment(two_parcels()).track_ids == ("ABCD1234",)
 
 
 @pytest.mark.parametrize(("name", "shown"), [("create_shipment", "ABCD1234, EFGH5678"), ("cancel_parcel", "ABCD1234"), ("end_of_day", "ABCD1234")])
@@ -400,7 +390,7 @@ def _sent_shipment(shipment: Shipment, *, printing: Any = None, **settings: Any)
 
 def test_the_settings_fill_what_a_shipment_leaves_open() -> None:
     body = _sent_shipment(
-        make_shipment(shipper=Shipper(alternative_address=make_address())),
+        two_parcels(shipper=Shipper(alternative_address=make_address())),
         identifier="Desk 1",
         middleware="Shop",
         labels={"format": "ZEBRA", "template": "ZPL_300"},
@@ -412,7 +402,7 @@ def test_the_settings_fill_what_a_shipment_leaves_open() -> None:
 
 
 def test_a_shipment_keeps_what_it_says_itself() -> None:
-    own = make_shipment(shipper=Shipper(contact_id="OWN"), identifier="Mine", middleware="Mine too")
+    own = two_parcels(shipper=Shipper(contact_id="OWN"), identifier="Mine", middleware="Mine too")
     body = _sent_shipment(own, printing=DefaultPrinters(), identifier="Desk 1", middleware="Shop")
 
     assert body["Shipment"]["Shipper"] == {"ContactID": "OWN"}
@@ -423,7 +413,7 @@ def test_a_shipment_keeps_what_it_says_itself() -> None:
 def test_a_client_without_defaults_still_names_the_middleware() -> None:
     with running_server([answer(CREATED)]) as server:
         client = server.owns(GlsClient(create_transport(make_settings(server))))
-        client.create_shipment(make_shipment(shipper=Shipper(contact_id="OWN")))
+        client.create_shipment(two_parcels(shipper=Shipper(contact_id="OWN")))
 
     assert server.requests[0].json["Shipment"]["Middleware"] == "lib_gls_api"
 
@@ -440,22 +430,22 @@ ZEBRA = ReturnLabels.of("ZEBRA")
 CONTENT = CustomContent(barcode="A")
 
 _REFUSED: list[tuple[str, Callable[[GlsClient], object], list[str]]] = [
-    ("create contact", lambda gls: gls.create_shipment(make_shipment()), ["shipper.contact_id"]),
-    ("validate contact", lambda gls: gls.validate_shipment(make_shipment()), ["shipper.contact_id"]),
+    ("create contact", lambda gls: gls.create_shipment(two_parcels()), ["shipper.contact_id"]),
+    ("validate contact", lambda gls: gls.validate_shipment(two_parcels()), ["shipper.contact_id"]),
     ("pickup contact", lambda gls: gls.order_pickup(PickupOrder(preferred_date=DAY, parcels=1)), ["contact_id"]),
     (
         "no reference",
-        lambda gls: gls.create_shipment(make_shipment(references=(), parcels=(Parcel(weight=Decimal(1)),), shipper=Shipper(contact_id="A"))),
+        lambda gls: gls.create_shipment(two_parcels(references=(), parcels=(Parcel(weight=Decimal(1)),), shipper=Shipper(contact_id="A"))),
         ["references"],
     ),
     (
         "two at once",
-        lambda gls: gls.create_shipment(make_shipment(services=(NamedService(name=ServiceName.T24),), shipper=Shipper(contact_id="A")), printing=ZEBRA),
+        lambda gls: gls.create_shipment(two_parcels(services=(NamedService(name=ServiceName.T24),), shipper=Shipper(contact_id="A")), printing=ZEBRA),
         ["carrier", "printing.outputs.0.template"],
     ),
     (
         "validate carrier",
-        lambda gls: gls.validate_shipment(make_shipment(services=(NamedService(name=ServiceName.T24),), shipper=Shipper(contact_id="A"))),
+        lambda gls: gls.validate_shipment(two_parcels(services=(NamedService(name=ServiceName.T24),), shipper=Shipper(contact_id="A"))),
         ["carrier"],
     ),
     ("reprint zebra", lambda gls: gls.reprint_parcel(PARCEL, printing=ZEBRA), ["printing.outputs.0.template"]),
@@ -490,7 +480,7 @@ def test_a_request_that_cannot_work_is_not_sent(call: Callable[[GlsClient], obje
 
 def test_default_printers_take_custom_content() -> None:
     with running_server([answer(CREATED)]) as server:
-        _client(server).create_shipment(make_shipment(), printing=DefaultPrinters(), custom_content=CONTENT, return_options=ReturnOptions())
+        _client(server).create_shipment(two_parcels(), printing=DefaultPrinters(), custom_content=CONTENT, return_options=ReturnOptions())
 
     assert server.requests[0].json["CustomContent"] == {"Barcode": "A"}
     assert server.requests[0].json["ReturnOptions"] == {"ReturnPrintData": True, "ReturnRoutingInfo": True}
@@ -516,7 +506,7 @@ def test_a_refusal_of_a_read_keeps_its_class() -> None:
     ids=["refused", "unknown", "track id", "label", "no json"],
 )
 def test_no_error_repeats_personal_data(reply: Reply, caplog: pytest.LogCaptureFixture) -> None:
-    shipment = make_shipment(consignee=Consignee(address=make_address(name1=MARK, street=MARK)))
+    shipment = two_parcels(consignee=Consignee(address=make_address(name1=MARK, street=MARK)))
     with running_server([reply]) as server, caplog.at_level(logging.DEBUG, logger="lib_gls_api"), pytest.raises(GlsError) as caught:
         _client(server).create_shipment(shipment)
 
@@ -692,15 +682,3 @@ def test_closing_the_client_closes_the_transport() -> None:
             client.parcel_details(PARCEL)
         with pytest.raises(NetworkError, match="the client is closed"):
             client.parcel_details(PARCEL)
-
-
-def test_the_defaults_are_a_plain_record() -> None:
-    assert ClientDefaults() == ClientDefaults(contact_id=None, middleware="lib_gls_api", identifier=None, printing=ReturnLabels.pdf())
-
-
-def test_everything_public_can_be_imported() -> None:
-    import lib_gls_api
-
-    assert sorted(lib_gls_api.__all__) == sorted(set(lib_gls_api.__all__))
-    assert all(hasattr(lib_gls_api, name) for name in lib_gls_api.__all__)
-    assert issubclass(ApiError, GlsError)

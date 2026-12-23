@@ -114,6 +114,28 @@ def test_a_token_is_replaced_before_it_ends(more: dict[str, object], used_until:
     assert (before, len(_token_requests(server))) == (1, 2)
 
 
+def test_the_margin_before_the_end_of_a_token_is_a_setting() -> None:
+    clock = FakeClock()
+
+    def reply(request: Recorded) -> Behaviour:
+        return token(more={"expires_in": 3600}) if request.path == TOKEN_PATH else answer({})
+
+    with running_server(reply) as server:
+        transport = _transport(server, clock=clock, refresh_margin=600.0)
+        _read(transport)
+        clock.advance(2999)
+        _read(transport)
+        before = len(_token_requests(server))
+        clock.advance(1)
+        _read(transport)
+    assert (before, len(_token_requests(server))) == (1, 2)
+
+
+def test_a_token_request_waits_as_long_as_its_own_setting_says() -> None:
+    with running_server([Silent()]) as server, pytest.raises(RequestTimeoutError, match="within 1 seconds"):
+        _read(_transport(server, http={"token_timeout": 1.0, "request_timeout": 3.0}))
+
+
 def test_eight_threads_fetch_one_token() -> None:
     def reply(request: Recorded) -> Behaviour:
         return token() if request.path == TOKEN_PATH else answer({})

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from fake_gls import FakeClock
 
 from lib_gls_api.adapters.call_budget import CallBudget, active_budget, call_budget
 from lib_gls_api.application.operations import OPERATIONS, HttpMethod, HttpRequest, OperationRequest, RawResponse
@@ -11,17 +12,6 @@ from lib_gls_api.application.retry import RetryPolicy
 pytestmark = pytest.mark.os_agnostic
 
 WRITES = {"create_shipment", "cancel_parcel", "end_of_day", "update_parcel_weight", "reprint_parcel", "order_pickup"}
-
-
-class _Clock:
-    def __init__(self) -> None:
-        self.time = 0.0
-
-    def monotonic(self) -> float:
-        return self.time
-
-    def sleep(self, seconds: float) -> None:
-        self.time += seconds
 
 
 def test_exactly_the_six_writes_may_not_be_repeated() -> None:
@@ -52,7 +42,7 @@ def test_an_impossible_retry_policy_is_refused(retries: int, base: float, cap: f
 
 
 def test_a_budget_counts_down_and_is_active_only_inside_its_block() -> None:
-    clock = _Clock()
+    clock = FakeClock()
     assert active_budget() is None
     with call_budget(clock, seconds=10.0) as budget:
         assert active_budget() is budget
@@ -63,5 +53,5 @@ def test_a_budget_counts_down_and_is_active_only_inside_its_block() -> None:
 
 
 def test_a_budget_is_a_plain_value() -> None:
-    clock = _Clock()
+    clock = FakeClock()
     assert CallBudget.starting(clock, seconds=5.0) == CallBudget(clock=clock, seconds=5.0, ends_at=5.0)

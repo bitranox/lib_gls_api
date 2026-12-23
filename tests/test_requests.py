@@ -10,6 +10,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from sample_address import ADDRESS_WIRE, make_address
 
 from lib_gls_api.domain.enums import (
     BarcodeContentType,
@@ -25,7 +26,7 @@ from lib_gls_api.domain.enums import (
 )
 from lib_gls_api.models import addresses, operations, parcelshops, pickups, services, shipments
 from lib_gls_api.models._base import Weight
-from lib_gls_api.models.addresses import Address, Consignee, Place, Shipper
+from lib_gls_api.models.addresses import Consignee, Place, Shipper
 from lib_gls_api.models.checks import printing_problems, reference_problems, shipment_problems
 from lib_gls_api.models.operations import ParcelIdentifier
 from lib_gls_api.models.parcelshops import AddressSearch, LocationSearch, ShopFilter
@@ -69,15 +70,9 @@ pytestmark = pytest.mark.os_agnostic
 
 UUID7 = UUID("01890a5d-ac96-774b-bcce-b302099a8057")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
-ADDRESS_WIRE = {"Name1": "Erika Example", "CountryCode": "AT", "ZIPCode": "1010", "City": "Vienna", "Street": "Sample Street 1"}
 
 
-def make_address(**changes: Any) -> Address:
-    values: dict[str, Any] = {"name1": "Erika Example", "street": "Sample Street 1", "zip_code": "1010", "city": "Vienna", "country_code": "AT"}
-    return Address(**(values | changes))
-
-
-def make_shipment(**changes: Any) -> Shipment:
+def one_parcel(**changes: Any) -> Shipment:
     values: dict[str, Any] = {"consignee": Consignee(address=make_address()), "parcels": (Parcel(weight=Decimal("2.5")),), "references": ("ORDER-1",)}
     return Shipment(**(values | changes))
 
@@ -271,7 +266,7 @@ def test_a_full_shipment_has_exactly_the_documented_keys() -> None:
 
 
 def test_what_is_not_set_is_not_sent() -> None:
-    assert make_shipment().wire() == {
+    assert one_parcel().wire() == {
         "ShipmentReference": ["ORDER-1"],
         "Product": "PARCEL",
         "Consignee": {"Address": ADDRESS_WIRE},
@@ -442,11 +437,11 @@ def _limits() -> list[Any]:
         ("parcel.note2", lambda text: Parcel(weight=Decimal(1), note2=text), 50),
         ("parcel.partner_parcel_number", lambda text: Parcel(weight=Decimal(1), partner_parcel_number=text), 50),
         ("parcel.references", lambda text: Parcel(weight=Decimal(1), references=(text,)), 40),
-        ("shipment.references", lambda text: make_shipment(references=(text,)), 40),
-        ("shipment.identifier", lambda text: make_shipment(identifier=text), 40),
-        ("shipment.middleware", lambda text: make_shipment(middleware=text), 40),
-        ("shipment.product", lambda text: make_shipment(product=text), 40),
-        ("shipment.carrier", lambda text: make_shipment(carrier=text), 40),
+        ("shipment.references", lambda text: one_parcel(references=(text,)), 40),
+        ("shipment.identifier", lambda text: one_parcel(identifier=text), 40),
+        ("shipment.middleware", lambda text: one_parcel(middleware=text), 40),
+        ("shipment.product", lambda text: one_parcel(product=text), 40),
+        ("shipment.carrier", lambda text: one_parcel(carrier=text), 40),
         ("output.format", lambda text: LabelOutput(format=text), 40),
         ("output.template", lambda text: LabelOutput(format=LabelFormat.PDF, template=text), 40),
         ("content.barcode", lambda text: CustomContent(barcode=text), 40),
@@ -515,7 +510,7 @@ def test_an_unknown_field_is_refused() -> None:
 
 def test_a_parcel_service_does_not_fit_a_shipment() -> None:
     with pytest.raises(ValidationError):
-        make_shipment(services=(ExWorksService(),))
+        one_parcel(services=(ExWorksService(),))
 
 
 def test_pin_and_birth_date_stay_out_of_repr() -> None:
@@ -562,18 +557,18 @@ def test_a_huge_whole_number_is_refused_without_being_printed() -> None:
 
 @pytest.mark.parametrize("value", [0, 1700000000, "1700000000", datetime(2027, 1, 4, 12), "2027-01-04T00:00:00", "2027-02-30", True], ids=str)
 def test_a_date_is_a_date_or_iso_text(value: Any) -> None:
-    assert make_shipment(shipping_date="2027-01-04").shipping_date == date(2027, 1, 4)
+    assert one_parcel(shipping_date="2027-01-04").shipping_date == date(2027, 1, 4)
 
     with pytest.raises(ValidationError):
-        make_shipment(shipping_date=value)
+        one_parcel(shipping_date=value)
 
 
 REFUSED: list[Any] = [
-    pytest.param(lambda: make_shipment(parcels=()), id="no parcel"),
-    pytest.param(lambda: make_shipment(parcels=(Parcel(weight=Decimal(1)),) * 151), id="151 parcels"),
-    pytest.param(lambda: make_shipment(references=("R",) * 101), id="101 references"),
-    pytest.param(lambda: make_shipment(incoterm="1"), id="incoterm"),
-    pytest.param(lambda: make_shipment(incoterm=chr(0x0662) * 2), id="incoterm digits"),
+    pytest.param(lambda: one_parcel(parcels=()), id="no parcel"),
+    pytest.param(lambda: one_parcel(parcels=(Parcel(weight=Decimal(1)),) * 151), id="151 parcels"),
+    pytest.param(lambda: one_parcel(references=("R",) * 101), id="101 references"),
+    pytest.param(lambda: one_parcel(incoterm="1"), id="incoterm"),
+    pytest.param(lambda: one_parcel(incoterm=chr(0x0662) * 2), id="incoterm digits"),
     pytest.param(lambda: Parcel(weight=Decimal(1), global_id=UUID("9f1c1d0e-6f0a-4c39-8b4e-0c1d5a0f7f11")), id="uuid 4"),
     pytest.param(lambda: make_address(country_code="AUT"), id="country"),
     pytest.param(lambda: make_address(country_code="1A"), id="country digits"),
@@ -617,7 +612,7 @@ def test_a_value_outside_its_rule_is_refused(build: Callable[[], object]) -> Non
 
 
 def test_150_parcels_and_100_references_fit() -> None:
-    shipment = make_shipment(parcels=(Parcel(weight=Decimal(1)),) * 150, references=("R",) * 100)
+    shipment = one_parcel(parcels=(Parcel(weight=Decimal(1)),) * 150, references=("R",) * 100)
 
     assert len(shipment.parcels) == 150
 
@@ -636,15 +631,15 @@ def test_a_request_is_read_from_json_by_kind() -> None:
 def _pick_up(**changes: Any) -> Shipment:
     who = Consignee(address=make_address(contact_person="E", phone="+43 1"))
     service = PickAndShipService(pickup_date=date(2027, 1, 4))
-    return make_shipment(**({"consignee": who, "services": (service,), "shipper": Shipper(alternative_address=make_address())} | changes))
+    return one_parcel(**({"consignee": who, "services": (service,), "shipper": Shipper(alternative_address=make_address())} | changes))
 
 
 PROBLEMS: list[Any] = [
-    pytest.param(lambda: make_shipment(services=(NamedService(name=ServiceName.T24),)), ["carrier"], id="t24"),
-    pytest.param(lambda: make_shipment(services=(NamedService(name=ServiceName.T48),), carrier="OTHER"), ["carrier"], id="t48"),
-    pytest.param(lambda: make_shipment(services=(NamedService(name=ServiceName.T48),), carrier="ROYALMAIL"), [], id="t48 royal mail"),
+    pytest.param(lambda: one_parcel(services=(NamedService(name=ServiceName.T24),)), ["carrier"], id="t24"),
+    pytest.param(lambda: one_parcel(services=(NamedService(name=ServiceName.T48),), carrier="OTHER"), ["carrier"], id="t48"),
+    pytest.param(lambda: one_parcel(services=(NamedService(name=ServiceName.T48),), carrier="ROYALMAIL"), [], id="t48 royal mail"),
     pytest.param(
-        lambda: make_shipment(services=(NamedService(name=ServiceName.TYRE),), parcels=(Parcel(weight=Decimal(4)), Parcel(weight=Decimal(3)))),
+        lambda: one_parcel(services=(NamedService(name=ServiceName.TYRE),), parcels=(Parcel(weight=Decimal(4)), Parcel(weight=Decimal(3)))),
         ["parcels.1.weight"],
         id="light tyre",
     ),
@@ -655,7 +650,7 @@ PROBLEMS: list[Any] = [
         ["consignee.address.contact_person", "consignee.address.phone"],
         id="nobody to ask",
     ),
-    pytest.param(make_shipment, [], id="plain"),
+    pytest.param(one_parcel, [], id="plain"),
 ]
 
 
@@ -665,9 +660,9 @@ def test_services_that_do_not_fit_the_shipment(build: Callable[[], Shipment], fi
 
 
 def test_a_reference_on_the_shipment_or_a_parcel_is_enough() -> None:
-    assert reference_problems(make_shipment()) == ()
-    assert reference_problems(make_shipment(references=(), parcels=(Parcel(weight=Decimal(1)), Parcel(weight=Decimal(1), references=("P",))))) == ()
-    assert [problem.field for problem in reference_problems(make_shipment(references=()))] == ["references"]
+    assert reference_problems(one_parcel()) == ()
+    assert reference_problems(one_parcel(references=(), parcels=(Parcel(weight=Decimal(1)), Parcel(weight=Decimal(1), references=("P",))))) == ()
+    assert [problem.field for problem in reference_problems(one_parcel(references=()))] == ["references"]
 
 
 def test_label_outputs_gls_cannot_make() -> None:

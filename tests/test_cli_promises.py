@@ -66,7 +66,7 @@ def test_a_country_without_a_shop_is_a_no(tmp_path: Path) -> None:
 def test_an_existing_file_is_kept_and_nothing_is_asked(command: tuple[str, ...], tmp_path: Path) -> None:
     target = tmp_path / "kept"
     target.write_bytes(b"old")
-    with running_server([answer(PROOF | {"ParcelShop": []})]) as server:
+    with running_server([answer({**PROOF, "ParcelShop": ()})]) as server:
         assert _run(server, *command, str(target)) == 2
 
     assert (server.requests, target.read_bytes()) == ([], b"old")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import socket
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -514,6 +515,30 @@ def test_a_download_has_its_own_limits() -> None:
 @pytest.mark.parametrize(("behaviour", "kind"), [(Trickle(), RequestTimeoutError), (refusal("INVALID_FIELD_VALUE"), ApiError)], ids=["trickle", "refused"])
 def test_a_failed_download_raises_before_the_block(behaviour: Behaviour, kind: type[GlsError]) -> None:
     with running_server([behaviour]) as server, pytest.raises(kind), _transport(server, http={"shop_list_timeout": 2.0}).download(_request(OPEN_PARCEL_SHOPS)):
+        pytest.fail("the block must not run")
+
+
+@pytest.mark.os_linux
+def test_opening_a_connection_has_its_own_limit() -> None:
+    """A full queue: Linux then drops every further attempt to connect without an answer."""
+    with socket.socket() as full, socket.socket() as first, socket.socket() as second:
+        full.bind(("127.0.0.1", 0))
+        full.listen(0)
+        for waiting in (first, second):
+            waiting.setblocking(False)
+            waiting.connect_ex(full.getsockname())
+        settings = make_settings(f"http://127.0.0.1:{full.getsockname()[1]}", http={"connect_timeout": 1.0, "request_timeout": 4.0, "max_retries": 0})
+        with pytest.raises(NetworkError, match="ConnectTimeout"):
+            create_transport(settings).call(_request(FIND_PARCELS))
+
+
+def test_a_download_waits_as_long_as_its_own_setting_says() -> None:
+    http = {"shop_list_timeout": 1.0, "request_timeout": 3.0}
+    with (
+        running_server([Trickle()]) as server,
+        pytest.raises(RequestTimeoutError, match="within 1 seconds"),
+        _transport(server, http=http).download(_request(OPEN_PARCEL_SHOPS)),
+    ):
         pytest.fail("the block must not run")
 
 
