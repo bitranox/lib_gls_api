@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from ..application.operations import HttpMethod, OperationRequest, OperationSpec
 from ..client import GlsClient
 from ..composition import create_transport
-from ..domain.errors import ApiError, AuthenticationError, GlsError, PermissionDeniedError, UnreadableAnswerError
+from ..domain.errors import ApiError, AuthenticationError, GlsError, PermissionDeniedError, UnknownPathError, UnreadableAnswerError
 
 if TYPE_CHECKING:
     from ..adapters.transport import ShipItTransport
@@ -71,6 +71,10 @@ def _add_info(report: HealthReport, transport: ShipItTransport, *, path: str) ->
     spec = OperationSpec("info", method=HttpMethod.GET, path=path, repeatable=True, prefixed=False)
     try:
         answer = transport.call(OperationRequest(spec))
+    except UnknownPathError:
+        report.warnings.append("there is no version page; check info_path")
+        report.skipped.append("info")
+        return
     except GlsError as error:
         report.warnings.append(f"the version page cannot be read: {error}")
         report.skipped.append("info")

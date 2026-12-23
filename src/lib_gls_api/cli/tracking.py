@@ -6,6 +6,7 @@ from pathlib import Path
 
 import rich_click as click
 
+from ..domain.enums import GlsErrorCode
 from ..domain.errors import NotFoundError, WrongParcelStatusError
 from ..labels import save_document
 from ..typed_click import option
@@ -13,6 +14,13 @@ from .identifiers import identifier, identifier_options
 from .runner import COMMAND, Result, client_of, day_of, json_option, run
 
 __all__ = ["COMMANDS"]
+
+_NOT_FOUND = (
+    "GLS found no parcel. That does not prove that there is none: "
+    "GLS may report a parcel only after its end of day, or a few days later. When in doubt, ask GLS"
+)
+_NO_PROOF = "GLS has no proof of delivery for this parcel"
+_NOT_DELIVERED = "the parcel is not delivered yet, so there is no proof of delivery"
 
 
 @click.command("track", **COMMAND)
@@ -35,11 +43,14 @@ def track(ctx: click.Context, *, date_from: str | None, date_to: str | None, as_
                 try:
                     return Result(client.parcel_details(parcel).model_dump(mode="json"))
                 except NotFoundError:
-                    return Result(no=True)
+                    return Result(no=True, warnings=[_NOT_FOUND])
         first, last = day_of(date_from), day_of(date_to or "")
         with client_of(ctx) as client:
-            found = client.find_parcels(date_from=first, date_to=last, parcel=parcel)
-        return Result([item.model_dump(mode="json") for item in found], no=not found)
+            try:
+                found = client.find_parcels(date_from=first, date_to=last, parcel=parcel)
+            except NotFoundError:
+                found = ()  # GLS answers "no match" as an error too
+        return Result([item.model_dump(mode="json") for item in found], no=not found, warnings=[] if found else [_NOT_FOUND])
 
     run(ctx, work, as_json=as_json)
 
@@ -62,8 +73,10 @@ def pod(ctx: click.Context, *, target: str, overwrite: bool, as_json: bool, **gi
         with client_of(ctx) as client:
             try:
                 proof = client.proof_of_delivery(parcel)
-            except (NotFoundError, WrongParcelStatusError):
-                return Result(no=True)
+            except NotFoundError as error:
+                return Result(no=True, warnings=[_NO_PROOF if error.code == GlsErrorCode.NO_POD_IMAGE_FOUND else _NOT_FOUND])
+            except WrongParcelStatusError:
+                return Result(no=True, warnings=[_NOT_DELIVERED])
         return Result({"file": str(save_document(proof, target, overwrite=overwrite))})
 
     run(ctx, work, as_json=as_json)

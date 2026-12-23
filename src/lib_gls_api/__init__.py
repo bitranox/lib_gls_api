@@ -51,6 +51,7 @@ from .domain.errors import (
     RequestValueError,
     ServerError,
     ThrottledError,
+    UnknownPathError,
     UnreadableAnswerError,
     WrongParcelStatusError,
 )
@@ -198,6 +199,7 @@ __all__ = [
     "TokenAuthStyle",
     "TrackedParcel",
     "TrackingEvent",
+    "UnknownPathError",
     "UnreadableAnswerError",
     "ValidationIssue",
     "ValidationReport",

@@ -18,6 +18,7 @@ from .errors import (
     PermissionDeniedError,
     ServerError,
     ThrottledError,
+    UnknownPathError,
     WrongParcelStatusError,
 )
 
@@ -52,7 +53,7 @@ STATUS_ERRORS: Mapping[int, type[ApiError]] = MappingProxyType(
     {
         401: AuthenticationError,
         403: PermissionDeniedError,
-        404: NotFoundError,
+        404: UnknownPathError,
         408: ServerError,
         429: ThrottledError,
         490: BackendInactiveError,
@@ -60,6 +61,7 @@ STATUS_ERRORS: Mapping[int, type[ApiError]] = MappingProxyType(
 )
 
 _SERVER_ERRORS = range(500, 600)
+_NOT_FOUND = 404
 #: What separates several TrackIDs in one argument, should GLS put them there.
 _BETWEEN_TRACK_IDS = re.compile(r"[\s,;\[\]]+")
 _TRACK_ID = re.compile(r"[A-Za-z0-9]{8}")
@@ -80,6 +82,8 @@ def _error_class(refusal: Refusal) -> type[ApiError]:
         return CODE_ERRORS[refusal.code]
     if refusal.status in _SERVER_ERRORS:
         return ServerError
+    if refusal.code is not None and refusal.status == _NOT_FOUND:
+        return NotFoundError  # a code this library does not know, but from GLS
     return STATUS_ERRORS.get(refusal.status, InvalidRequestError)
 
 

@@ -15,6 +15,7 @@ from .domain.errors import (
     OutcomeUnknownError,
     PermissionDeniedError,
     ThrottledError,
+    UnknownPathError,
 )
 from .domain.text import loggable
 
@@ -28,7 +29,7 @@ __all__ = ["FailedCancellation", "ShipmentCancellation", "cancel_each"]
 _logger = logging.getLogger("lib_gls_api")
 
 #: Refusals that every further parcel would meet too; repeating a wrong password can lock an account.
-_REFUSES_ALL = (AuthenticationError, PermissionDeniedError, ThrottledError, BackendInactiveError)
+_REFUSES_ALL = (AuthenticationError, PermissionDeniedError, ThrottledError, BackendInactiveError, UnknownPathError)
 
 
 @dataclass(frozen=True, slots=True)

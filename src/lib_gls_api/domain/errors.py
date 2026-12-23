@@ -40,6 +40,7 @@ __all__ = [
     "SendState",
     "ServerError",
     "ThrottledError",
+    "UnknownPathError",
     "UnreadableAnswerError",
     "WrongParcelStatusError",
     "problem_line",
@@ -273,11 +274,25 @@ class PermissionDeniedError(ApiError):
 
 
 class NotFoundError(ApiError):
-    """No such parcel, parcel shop, proof of delivery or contact ID.
+    """GLS says: no such parcel, parcel shop, proof of delivery or contact ID.
 
     A parcel that has not been through the end of day can be reported as not found, so this is
     no evidence that a parcel was never created.
     """
+
+
+class UnknownPathError(ApiError):
+    """The server answered 404 without an error code of GLS, so there is probably no ShipIT at this address."""
+
+    def __init__(self, operation: str, *, refusal: Refusal, outcome: Outcome | None = None) -> None:
+        """Create the error.
+
+        Args:
+            operation: The operation that was called.
+            refusal: What the server said.
+            outcome: What is known about a write, or None.
+        """
+        super().__init__(operation, refusal=refusal, outcome=outcome, detail="no error code of GLS came with it; check base_url and path_prefix")
 
 
 class AmbiguousParcelError(ApiError):
@@ -430,10 +445,10 @@ Do not repeat it before a person or your program has checked
             references: What names the case at GLS.
             reason: Why the outcome is not known.
             refusal: What GLS answered, when an answer arrived.
-            hint: A possible cause to add to the message.
+            hint: What helps to find out, such as a possible cause.
         """
         named = ", ".join(references) or "none given"
-        added = f" {hint}" if hint else ""
+        added = f". {hint}" if hint else ""
         super().__init__(
             f"{operation}: it is not known whether GLS carried this out ({reason}). References: {named}. "
             f"Do not repeat it before a person or your program has checked{added}",

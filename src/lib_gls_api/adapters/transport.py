@@ -15,7 +15,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from ..application.handover import Handover, SendRecord
-from ..application.operations import CANCEL_PARCEL, ExchangeFailedError, ExchangeLimits, FailureKind, HttpRequest, RawResponse, SpooledResponse
+from ..application.operations import (
+    CANCEL_PARCEL,
+    CREATE_SHIPMENT,
+    REPRINT_PARCEL,
+    ExchangeFailedError,
+    ExchangeLimits,
+    FailureKind,
+    HttpRequest,
+    RawResponse,
+    SpooledResponse,
+)
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import (
     ApiError,
@@ -60,7 +70,8 @@ _SERVER_ERRORS = range(500, 600)
 #: A write is sent only while more than this part of the time for one attempt is left. With less,
 #: it would likely turn a certain "not sent" into "unknown".
 _LEAST_TIME_FOR_A_WRITE = 0.5
-_CANCELLED_BEFORE = "An earlier cancellation of the same parcel is a possible cause."
+_CANCELLED_BEFORE = "An earlier cancellation of the same parcel is a possible cause"
+_PROVES_NOTHING = "At GLS, finding no parcel does not prove that there is none"
 
 _logger = logging.getLogger("lib_gls_api")
 
@@ -350,7 +361,9 @@ def _refused_write(request: OperationRequest, answer: RawResponse | SpooledRespo
 
 def _unknown(request: OperationRequest, *, reason: str, refusal: Refusal | None = None) -> _Failed:
     name = request.spec.name
-    hint = _CANCELLED_BEFORE if request.spec == CANCEL_PARCEL and refusal is not None and refusal.status in _SERVER_ERRORS else ""
+    hint = _PROVES_NOTHING if request.spec in {CREATE_SHIPMENT, REPRINT_PARCEL} else ""
+    if request.spec == CANCEL_PARCEL and refusal is not None and refusal.status in _SERVER_ERRORS:
+        hint = _CANCELLED_BEFORE
     return _Failed(OutcomeUnknownError(name, references=request.references, reason=reason, refusal=refusal, hint=hint))
 
 
