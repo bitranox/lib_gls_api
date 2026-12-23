@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from .__init__conf__ import print_info
 from .adapters.transport import ShipItTransport
 from .application.ports import GlsTransport
 from .builders import parcel_shipment, pickup_shipment, shop_delivery_shipment, shop_return_shipment
@@ -213,7 +212,6 @@ __all__ = [
     "load_settings",
     "parcel_shipment",
     "pickup_shipment",
-    "print_info",
     "save_document",
     "save_labels",
     "shop_delivery_shipment",
