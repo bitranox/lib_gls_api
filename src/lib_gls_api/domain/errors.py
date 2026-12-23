@@ -321,7 +321,7 @@ class ServerError(ApiError):
 
 
 class RequestTimeoutError(GlsError, TimeoutError):
-    """No complete answer arrived in time; the operation changes nothing at GLS.
+    """No complete answer arrived in time. For a write, nothing was sent.
 
     Attributes:
         operation: The operation that was called.
@@ -335,7 +335,8 @@ class RequestTimeoutError(GlsError, TimeoutError):
             seconds: The limit that passed.
             outcome: What is known about the write that needed this request, or None.
         """
-        super().__init__(f"{operation}: no complete answer within {seconds:g} seconds", outcome=outcome)
+        unsent = f"nothing was sent, too little was left of {seconds:g} seconds"
+        super().__init__(f"{operation}: {unsent if outcome == Outcome.NOT_SENT else f'no complete answer within {seconds:g} seconds'}", outcome=outcome)
         self.operation = operation
 
 

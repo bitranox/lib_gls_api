@@ -42,6 +42,8 @@ destination in its environment or in a configuration file.
 - Plain `http` is accepted only for a server on this machine.
 - `http.max_retries` applies to requests that change nothing. A request that may have created or
   changed something is never sent again.
+- A request that changes something is sent only while more than half of `http.request_timeout` (or
+  of `http.call_timeout`, when that is shorter) is left. Otherwise the call ends as `not_sent`.
 
 ## In code
 

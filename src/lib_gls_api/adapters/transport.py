@@ -14,6 +14,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+from ..application.handover import Handover
 from ..application.operations import CANCEL_PARCEL, ExchangeFailedError, ExchangeLimits, FailureKind, HttpRequest, RawResponse, SpooledResponse
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import (
@@ -56,6 +57,9 @@ _UNAUTHORIZED = 401
 #: A write answered with one of these was not carried out: 4xx, but not 408.
 _REFUSALS = frozenset(range(400, 500)) - {408}
 _SERVER_ERRORS = range(500, 600)
+#: A write is sent only while more than this part of the time for one attempt is left. With less,
+#: it would likely turn a certain "not sent" into "unknown".
+_LEAST_TIME_FOR_A_WRITE = 0.5
 _CANCELLED_BEFORE = "An earlier cancellation of the same parcel is a possible cause."
 
 _logger = logging.getLogger("lib_gls_api")
@@ -113,8 +117,13 @@ class _Call(Generic[_Answer]):
 
     request: OperationRequest
     url: str
-    exchange: Callable[[HttpRequest, ExchangeLimits], _Answer]
+    exchange: Callable[[HttpRequest, ExchangeLimits, Handover], _Answer]
     limits: ExchangeLimits
+
+    @property
+    def write(self) -> bool:
+        """Whether GLS may be changed by it."""
+        return not self.request.spec.repeatable
 
 
 class ShipItTransport:
@@ -160,7 +169,12 @@ class ShipItTransport:
             ValueError: A path value is empty or a dot segment.
         """
         send = self._sender.send
-        call = _Call(request, url=_url(self.endpoint, request), exchange=lambda sent, own: send(sent, limits=own), limits=self._policy.limits)
+        call = _Call(
+            request,
+            url=_url(self.endpoint, request),
+            exchange=lambda sent, own, handover: send(sent, limits=own, handover=handover),
+            limits=self._policy.limits,
+        )
         try:
             return self._run(call)
         except GlsError as error:
@@ -186,7 +200,12 @@ class ShipItTransport:
             OSError: The temporary file cannot be written.
         """
         spool = self._sender.spool
-        call = _Call(request, url=_url(self.endpoint, request), exchange=lambda sent, own: spool(sent, limits=own), limits=self._policy.download_limits)
+        call = _Call(
+            request,
+            url=_url(self.endpoint, request),
+            exchange=lambda sent, own, handover: spool(sent, limits=own, handover=handover),
+            limits=self._policy.download_limits,
+        )
         with self._run(call) as answer:
             yield _pieces(answer.file)
 
@@ -203,15 +222,19 @@ class ShipItTransport:
                     renewed = True
                     continue
                 retry += 1
-                self._wait(found, name=call.request.spec.name, retry=retry, budget=budget)
+                self._wait(found, call=call, retry=retry, budget=budget)
 
-    def _wait(self, failed: _Failed, *, name: str, retry: int, budget: CallBudget) -> None:
+    def _least_time(self, call: _Call[_Answer]) -> float:
+        """Return the seconds that must be left when an attempt starts."""
+        return min(call.limits.timeout, self._policy.call_timeout) * _LEAST_TIME_FOR_A_WRITE if call.write else 0.0
+
+    def _wait(self, failed: _Failed, *, call: _Call[_Answer], retry: int, budget: CallBudget) -> None:
         """Wait before attempt ``retry + 1``, or raise the error when there is none."""
         policy = self._policy.retry
         wait = policy.wait(retry) if failed.wait is None else min(failed.wait, policy.backoff_cap)
-        if not failed.again or retry > policy.max_retries or not budget.allows_wait(wait):
+        if not failed.again or retry > policy.max_retries or not budget.allows_wait(wait + self._least_time(call)):
             raise failed.error
-        _logger.warning("%s: %s; trying again in %.1f seconds", name, type(failed.error).__name__, wait)
+        _logger.warning("%s: %s; trying again in %.1f seconds", call.request.spec.name, type(failed.error).__name__, wait)
         self._clock.sleep(wait)
 
     def _authorization(self, request: OperationRequest) -> str:
@@ -224,20 +247,22 @@ class ShipItTransport:
 
     def _attempt(self, call: _Call[_Answer], *, authorization: str, budget: CallBudget) -> _Answer | _Failed:
         request = call.request
-        write = not request.spec.repeatable
+        write = call.write
         remaining = budget.remaining()
-        if remaining <= 0:
+        if remaining <= self._least_time(call):
             return _Failed(RequestTimeoutError(request.spec.name, seconds=budget.seconds, outcome=Outcome.NOT_SENT if write else None))
+        handover = Handover()
         limits = ExchangeLimits(timeout=min(call.limits.timeout, remaining), max_bytes=call.limits.max_bytes, fresh_connection=write)
         started = self._clock.monotonic()
         try:
-            answer = call.exchange(HttpRequest(request.spec.method, url=call.url, headers=self._headers(authorization), body=request.body), limits)
+            answer = call.exchange(HttpRequest(request.spec.method, url=call.url, headers=self._headers(authorization), body=request.body), limits, handover)
         except ExchangeFailedError as exc:
             return _write_failed(request, exc) if write else _read_failed(request, exc)
         except BaseException:
             # Ctrl-C and its kind go on unchanged, but a write may be on its way.
             if write:
-                _logger.warning("%s: interrupted; GLS may have carried it out. References: %s", request.spec.name, _named(request))
+                known = "interrupted; GLS may have carried it out" if handover.sent else "interrupted before anything was sent"
+                _logger.warning("%s: %s. References: %s", request.spec.name, known, _named(request))
             raise
         _logger.debug("%s: HTTP %d after %.3f seconds, %d bytes", request.spec.name, answer.status, self._clock.monotonic() - started, len(answer.body))
         if answer.succeeded:

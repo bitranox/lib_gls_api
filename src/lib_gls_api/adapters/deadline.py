@@ -23,8 +23,9 @@ def call_with_deadline(work: Callable[[], _T], *, timeout: float, discard: Calla
     """Run ``work`` on a worker thread; give the caller control back after ``timeout`` seconds.
 
     The worker is never waited for: after a timeout it may run on in the background until the peer
-    closes or its socket's own timeout ends it. It is a daemon thread, so it never holds up the
-    exit of the process.
+    closes or its socket's own timeout ends it. What it may still do then is for ``work`` to
+    settle; an HTTP exchange asks its :class:`~lib_gls_api.application.handover.Handover` before
+    it sends. The worker is a daemon thread, so it never holds up the exit of the process.
 
     Args:
         work: The blocking call.

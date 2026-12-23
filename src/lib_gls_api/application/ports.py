@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from contextlib import AbstractContextManager
 
+    from .handover import Handover
     from .operations import ExchangeLimits, HttpRequest, OperationRequest, RawResponse, SpooledResponse
 
 __all__ = ["Authenticator", "Clock", "GlsTransport", "HttpSender"]
@@ -30,13 +31,16 @@ class GlsTransport(Protocol):
 
 
 class HttpSender(Protocol):
-    """Runs one HTTP exchange under a hard deadline."""
+    """Runs one HTTP exchange under a hard deadline.
 
-    def send(self, request: HttpRequest, *, limits: ExchangeLimits) -> RawResponse:
+    ``handover`` tells the caller, also after an interrupt, whether the request was sent.
+    """
+
+    def send(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover | None = None) -> RawResponse:
         """Return the answer, whatever its status; raise ExchangeFailedError when there is none."""
         ...
 
-    def spool(self, request: HttpRequest, *, limits: ExchangeLimits) -> SpooledResponse:
+    def spool(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover | None = None) -> SpooledResponse:
         """Like :meth:`send`, with the body of a success in a temporary file."""
         ...
 

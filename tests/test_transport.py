@@ -283,10 +283,10 @@ def test_an_interrupted_write_is_logged_and_the_interrupt_goes_on(kind: type[Bas
     from lib_gls_api.adapters.transport import ShipItTransport, TransportPolicy
 
     class _Interrupted:
-        def send(self, request: object, *, limits: object) -> Any:
+        def send(self, request: object, *, limits: object, handover: object = None) -> Any:
             raise kind
 
-        def spool(self, request: object, *, limits: object) -> Any:
+        def spool(self, request: object, *, limits: object, handover: object = None) -> Any:
             raise kind
 
         def close(self) -> None: ...

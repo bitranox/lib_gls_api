@@ -20,7 +20,8 @@ Ports and adapters. An inner layer never imports an outer one; `import-linter` c
 
 **A write is sent once.** Every operation says whether it is repeatable. The transport retries
 only repeatable ones; for a write, a failure after the request may have left is reported as
-`unknown`, never retried. This is why the retry decision lives in `application` and `adapters`,
+`unknown`, never retried. A write whose caller gave up before the first byte left never leaves:
+caller and worker thread settle that in one `Handover`. This is why the retry decision lives in `application` and `adapters`,
 and why errors carry an `Outcome`.
 
 **Nothing from outside is trusted.** Answers are parsed by lenient models (GLS's key casing

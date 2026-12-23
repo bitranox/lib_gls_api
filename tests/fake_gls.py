@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeVar
 from lib_gls_api.config import GlsSettings
 
 if TYPE_CHECKING:
+    import ssl
     from collections.abc import Generator
 
 __all__ = [
@@ -140,16 +141,29 @@ def token(value: str = "Token-Marker-1", *, more: dict[str, object] | None = Non
     return answer({"access_token": value, "token_type": "Bearer", "expires_in": 3600} | (more or {}))
 
 
-class FakeServer:
-    """A scripted HTTP server on 127.0.0.1."""
+class _QuietServer(ThreadingHTTPServer):
+    """Keeps the traceback of a client that breaks the connection off stderr, which CLI tests read."""
 
-    def __init__(self, script: Script, *, port: int = 0) -> None:
+    def handle_error(self, request: socket.socket | tuple[bytes, socket.socket], client_address: Any) -> None:
+        """A client that gives up, or refuses the certificate, is part of a test."""
+        if not isinstance(sys.exception(), OSError):
+            super().handle_error(request, client_address)
+
+
+class FakeServer:
+    """A scripted HTTP server on 127.0.0.1; with ``tls``, an https server."""
+
+    def __init__(self, script: Script, *, port: int = 0, tls: ssl.SSLContext | None = None) -> None:
         self._script: list[Behaviour] | Callable[[Recorded], Behaviour] = script if callable(script) else list(script)
         self.requests: list[Recorded] = []
         self.stopping = threading.Event()
         self._owned: list[_Closeable] = []
         self._lock = threading.Lock()
-        self._server = ThreadingHTTPServer(("127.0.0.1", port), _handler_for(self))
+        self._server = _QuietServer(("127.0.0.1", port), _handler_for(self))
+        self._scheme = "http" if tls is None else "https"
+        if tls is not None:
+            # The handshake belongs to the thread of the connection, so it is not done in accept().
+            self._server.socket = tls.wrap_socket(self._server.socket, server_side=True, do_handshake_on_connect=False)
         self._server.daemon_threads = True
         self._server.block_on_close = False
         # A short poll interval makes stop() return in milliseconds instead of half a second.
@@ -157,9 +171,9 @@ class FakeServer:
 
     @property
     def url(self) -> str:
-        """The base URL, ``http://127.0.0.1:<port>``."""
+        """The base URL, such as ``http://127.0.0.1:<port>``."""
         host, port = self._server.server_address[:2]
-        return f"http://{host!s}:{port}"
+        return f"{self._scheme}://{host!s}:{port}"
 
     def next_behaviour(self, request: Recorded) -> Behaviour:
         """Record ``request`` and return how to answer it."""
@@ -263,9 +277,9 @@ def _handler_for(server: FakeServer) -> type[BaseHTTPRequestHandler]:
 
 
 @contextmanager
-def running_server(script: Script, *, port: int = 0) -> Generator[FakeServer]:
+def running_server(script: Script, *, port: int = 0, tls: ssl.SSLContext | None = None) -> Generator[FakeServer]:
     """Run a started server for the ``with`` block and stop it afterwards."""
-    server = FakeServer(script, port=port)
+    server = FakeServer(script, port=port, tls=tls)
     server.start()
     try:
         yield server

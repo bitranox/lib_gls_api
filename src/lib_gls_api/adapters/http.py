@@ -1,8 +1,9 @@
 """One HTTP exchange under a hard deadline, over httpx2.
 
 A failure says whether the request can have reached the server, because a write must not be sent
-again when it can. Only three httpx2 errors prove that it did not: the connection failed, it timed
-out while connecting, or no pooled connection was free.
+again when it can. The worker asks the :class:`Handover` just before the first byte leaves, so
+every failure before that point proves that nothing was sent, and a request whose caller has given
+up by then never leaves.
 """
 
 from __future__ import annotations
@@ -10,18 +11,18 @@ from __future__ import annotations
 import contextlib
 import io
 import tempfile
-import threading
 from typing import TYPE_CHECKING, BinaryIO, Protocol, TypeVar, cast
 
 import httpx2
 
+from ..application.handover import Handover
 from ..application.operations import ExchangeFailedError, FailureKind, RawResponse, SpooledResponse
 from ..domain.errors import SendState
 from .deadline import call_with_deadline
 
 if TYPE_CHECKING:
     import ssl
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
     from ..application.operations import ExchangeLimits, HttpRequest
@@ -31,7 +32,8 @@ __all__ = ["HttpxSender", "ssl_context"]
 #: What is kept of the body of an answer that is not a success.
 _KEPT_ERROR_BYTES = 4096
 
-_NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+#: The trace event of httpcore2 for "the request line and the headers are written next".
+_BEFORE_THE_FIRST_BYTE = ".send_request_headers.started"
 
 
 def ssl_context(ca_file: Path | None) -> ssl.SSLContext:
@@ -146,12 +148,13 @@ class HttpxSender:
         self._kept.close()
         self._fresh.close()
 
-    def send(self, request: HttpRequest, *, limits: ExchangeLimits) -> RawResponse:
+    def send(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover | None = None) -> RawResponse:
         """Send one request and read the answer into memory.
 
         Args:
             request: The request.
             limits: What the exchange may take.
+            handover: Tells the caller afterwards whether the request was sent.
 
         Returns:
             The answer, whatever its status.
@@ -159,14 +162,15 @@ class HttpxSender:
         Raises:
             ExchangeFailedError: There is no usable answer.
         """
-        return self._exchange(request, limits=limits, receiver=_InMemory(limits.max_bytes))
+        return self._exchange(request, limits=limits, handover=handover or Handover(), receiver=_InMemory(limits.max_bytes))
 
-    def spool(self, request: HttpRequest, *, limits: ExchangeLimits) -> SpooledResponse:
+    def spool(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover | None = None) -> SpooledResponse:
         """Send one request and write the body of a success into a temporary file.
 
         Args:
             request: The request.
             limits: What the exchange may take.
+            handover: Tells the caller afterwards whether the request was sent.
 
         Returns:
             The answer, whatever its status; the caller closes it.
@@ -175,17 +179,19 @@ class HttpxSender:
             ExchangeFailedError: There is no usable answer.
             OSError: The temporary file cannot be written.
         """
-        return self._exchange(request, limits=limits, receiver=_Spooled(limits.max_bytes))
+        return self._exchange(request, limits=limits, handover=handover or Handover(), receiver=_Spooled(limits.max_bytes))
 
-    def _exchange(self, request: HttpRequest, *, limits: ExchangeLimits, receiver: _Receiver[_T]) -> _T:
+    def _exchange(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover, receiver: _Receiver[_T]) -> _T:
         client = self._fresh if limits.fresh_connection else self._kept
         timeout = httpx2.Timeout(limits.timeout, connect=min(self._connect_timeout, limits.timeout))
-        abandoned = threading.Event()
+        extensions = {"trace": _asking_before_the_first_byte(handover)}
 
         def work() -> _T:
             # Leaving the block closes the connection when the body was not read to its end.
-            with client.stream(request.method.value, request.url, headers=list(request.headers), content=request.body, timeout=timeout) as response:
-                pieces = _until(abandoned, response.iter_bytes())
+            with client.stream(
+                request.method.value, request.url, headers=list(request.headers), content=request.body, timeout=timeout, extensions=extensions
+            ) as response:
+                pieces = _until(handover, response.iter_bytes())
                 if response.is_success:
                     return receiver.receive(response, pieces)
                 return receiver.refused(RawResponse(status=response.status_code, headers=_headers(response), body=_error_body(pieces)))
@@ -195,11 +201,13 @@ class HttpxSender:
         except ExchangeFailedError as exc:
             failure = exc
         except TimeoutError:
-            failure = _too_late(limits.timeout)
+            # Before the question whether it was sent: the answer is final only after this.
+            handover.abandon()
+            failure = _too_late(limits.timeout) if handover.sent else _not_connected(limits.timeout)
         except httpx2.RequestError as exc:
-            failure = _failure(exc, timeout=limits.timeout)
+            failure = _failure(exc, timeout=limits.timeout, sent=handover.sent)
         finally:
-            abandoned.set()
+            handover.abandon()
         raise failure
 
 
@@ -207,12 +215,27 @@ def _headers(response: httpx2.Response) -> dict[str, str]:
     return {name.lower(): value for name, value in response.headers.items()}
 
 
-def _until(abandoned: threading.Event, pieces: Iterator[bytes]) -> Iterator[bytes]:
+def _asking_before_the_first_byte(handover: Handover) -> Callable[[str, dict[str, object]], None]:
+    """Return a trace function that stops a request nobody waits for before anything of it is sent."""
+
+    def trace(event: str, info: dict[str, object]) -> None:
+        # The CONNECT request to a proxy only asks for a tunnel; GLS sees nothing of it.
+        if event.endswith(_BEFORE_THE_FIRST_BYTE) and getattr(info["request"], "method", None) != b"CONNECT" and not handover.claim():
+            raise _nobody_waits()
+
+    return trace
+
+
+def _until(handover: Handover, pieces: Iterator[bytes]) -> Iterator[bytes]:
     """Yield ``pieces`` as long as somebody waits for them."""
     for piece in pieces:
-        if abandoned.is_set():
-            raise ExchangeFailedError("nobody waits for the answer", kind=FailureKind.DEADLINE)
+        if handover.abandoned:
+            raise _nobody_waits()
         yield piece
+
+
+def _nobody_waits() -> ExchangeFailedError:
+    return ExchangeFailedError("nobody waits for the answer", kind=FailureKind.DEADLINE)
 
 
 def _error_body(pieces: Iterator[bytes]) -> bytes:
@@ -231,12 +254,15 @@ def _oversized(max_bytes: int, *, body: bytes = b"") -> ExchangeFailedError:
 
 
 def _too_late(timeout: float) -> ExchangeFailedError:
-    # MAYBE_SENT even while connecting: the abandoned worker can still connect and send.
     return ExchangeFailedError(f"no complete answer within {timeout:g} seconds", kind=FailureKind.DEADLINE, seconds=timeout)
 
 
-def _failure(exc: httpx2.RequestError, *, timeout: float) -> ExchangeFailedError:
-    if isinstance(exc, _NOT_SENT):
+def _not_connected(timeout: float) -> ExchangeFailedError:
+    return ExchangeFailedError(f"no connection within {timeout:g} seconds", kind=FailureKind.DEADLINE, state=SendState.NOT_SENT, seconds=timeout)
+
+
+def _failure(exc: httpx2.RequestError, *, timeout: float, sent: bool) -> ExchangeFailedError:
+    if not sent:
         return ExchangeFailedError(type(exc).__name__, kind=FailureKind.CONNECTION, state=SendState.NOT_SENT)
     if isinstance(exc, httpx2.TimeoutException):
         return _too_late(timeout)
