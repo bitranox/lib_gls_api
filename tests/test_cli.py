@@ -236,15 +236,22 @@ def test_health_passes_only_when_an_authenticated_backend_answered(reply: Reply,
 @pytest.mark.parametrize("day", ["0", "86400", "1766448000", "2027-01-04T00:00:00", "2027-01-04T00:00:00Z", " 2027-01-04", "2027-1-4", "2027-02-30"])
 @pytest.mark.parametrize(
     "argv",
-    [("end-of-day", "DAY", "--yes"), ("track", "--from", "DAY", "--to", "DAY"), ("reprint", "--track-id", "ABCD1234", "--out", "OUT", "--created-on", "DAY")],
-    ids=["end-of-day", "track", "reprint"],
+    [
+        ("end-of-day", "DAY", "--yes"),
+        ("track", "--from", "DAY", "--to", "DAY"),
+        ("reprint", "--track-id", "ABCD1234", "--out", "OUT", "--created-on", "DAY"),
+        ("pickup", "--date", "DAY", "--parcels", "1"),
+    ],
+    ids=["end-of-day", "track", "reprint", "pickup"],
 )
 def test_a_day_is_a_date_and_nothing_else(argv: tuple[str, ...], day: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with running_server([answer({})]) as server:
         assert _run(server, *(part.replace("DAY", day).replace("OUT", str(tmp_path)) for part in argv), "--json") == 2
 
     assert server.requests == []
-    assert "must be a date, YYYY-MM-DD" in _envelope(capsys)["error"]["message"]
+    message = _envelope(capsys)["error"]["message"]
+    assert "must be a date" in message
+    assert "YYYY-MM-DD" in message
 
 
 @pytest.mark.parametrize(
