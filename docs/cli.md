@@ -47,8 +47,10 @@ when:
 - `validate`: GLS calls the shipment not valid, or lists an issue;
 - `cancel`: a parcel is neither cancelled nor about to be;
 - `update-weight`: GLS holds another weight than the one given. It ignores a change below 0.2 kg;
-- `pod`: there is no proof, or the parcel is not delivered yet;
-- `track`, `allowed-services` and `parcelshops`: nothing was found.
+- `track` and `pod`: no parcel was found; for `pod` also when it is not delivered yet or has no proof;
+- `parcelshops get`: there is no such shop;
+- `allowed-services` and the other `parcelshops` commands: the list is empty. When GLS answers with an
+  error instead of an empty list, they end with `2`.
 
 When `track` or `pod` finds nothing, stderr says why that can be: it does not prove that there is no
 such parcel.

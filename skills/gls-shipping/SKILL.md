@@ -268,9 +268,10 @@ fi
 ```
 
 - Exit codes: 0 done or yes; 1 the answer is no; 2 an error; 130 Ctrl-C, without JSON. `ship` never ends with 1. The
-  answer is no when `validate` finds the shipment not valid or lists an issue, a parcel is not cancelled, nothing is
-  found, there is no proof of delivery yet, or `update-weight` finds another weight at GLS than the one given (GLS
-  ignores a change below 0.2 kg).
+  answer is no when `validate` finds the shipment not valid or lists an issue, a parcel is not cancelled, a parcel or
+  shop is not found, a list is empty, there is no proof of delivery yet, or `update-weight` finds another weight at GLS
+  than the one given (GLS ignores a change below 0.2 kg). When GLS answers a shop search or `allowed-services` with an
+  error instead of an empty list, that is 2.
 - `--json` prints `ok`, `command`, `data`, `skipped`, and `error` when it failed. `data.files` names the saved files.
 - With exit 0, read stderr too: `ship` warns there when GLS named fewer parcels than asked for, when a label file cannot
   be read, and when no file came although one was due. It does not notice a smaller number of files.
