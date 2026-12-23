@@ -750,3 +750,4 @@ jobs:
           nbformat.write(notebook, out_path)
           print(f"Executed notebook written to: {out_path}")
           PY
+# Registers this workflow with GitHub.
