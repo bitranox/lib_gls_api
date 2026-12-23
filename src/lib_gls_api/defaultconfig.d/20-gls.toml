@@ -4,7 +4,8 @@
 #
 # Each key can be set in a later layer: in config.toml under the section shown here, in .env as
 # GLS__<KEY> (GLS__HTTP__<KEY> for a subsection), in the environment as
-# LIB_GLS_API___GLS__<KEY>. An empty string means "not set".
+# LIB_GLS_API___GLS__<KEY>. For a key whose default is empty, an empty string means "not set";
+# every other key refuses it.
 #
 # base_url and token_url decide where your credentials are sent, and .env is searched upward from
 # the working directory. A service should set both in its environment, which outranks .env.
@@ -82,8 +83,9 @@ token_timeout = 15
 shop_list_timeout = 300
 call_timeout = 600
 
-# Retries after the first attempt (0 to 20). A request that may have created or changed something
-# at GLS is never sent again, whatever this says.
+# Retries after the first attempt (0 to 20), also of a connection that could not be made and of the
+# token request. A request that may have created or changed something at GLS is never sent again,
+# whatever this says.
 max_retries = 4
 
 # The waits between attempts: they start near backoff_base seconds, double, and stay below

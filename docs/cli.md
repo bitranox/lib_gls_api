@@ -41,8 +41,10 @@ are written with a `kind` field.
 
 Exit codes: `0` done or yes, `1` the call worked and the answer is no (not valid, not cancelled,
 nothing found), `2` an error. When `track` or `pod` finds nothing, stderr says why that can be:
-it does not prove that there is no such parcel. Ctrl-C ends with `130` and one line on stderr, without JSON; during
-a command that changes something, that line says what may have happened and names your references.
+it does not prove that there is no such parcel.
+
+Ctrl-C ends with `130` and the line `Aborted (SIGINT).` on stderr, without JSON. During a command
+that changes something, the lines before it say what may have happened and name your references.
 
 With `--json` one ASCII JSON object is printed:
 

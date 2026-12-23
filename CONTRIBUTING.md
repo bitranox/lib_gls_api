@@ -15,7 +15,7 @@ workflow and the checks a change must pass before it merges. For the tooling det
 
 ## 2. Commits and pushes
 
-- Write imperative commit subjects (`Add a catalog-search option`, `Fix CLI exit codes`).
+- Write imperative commit subjects (`Add a tracking option`, `Fix CLI exit codes`).
 - `make test` runs the full lint/type/test pipeline, and it changes the working tree first: it
   raises outdated dependency floors in `pyproject.toml` and re-locks `uv.lock`, formats with Ruff and
   applies Ruff's fixes. Look at `git status` after it and commit what it changed.
@@ -27,12 +27,9 @@ workflow and the checks a change must pass before it merges. For the tooling det
 
 - Follow Clean Architecture and SOLID: each module sits in one layer and imports only the layers
   below it.
-- Keep the layer direction intact: `__main__` over `cli`, over `typed_click`, over
-  `composition` and `commands`, over `documents`, over `schemas`, over `restricted_token_issuer`,
-  over `adapters`, `apis` and `config`, over `application`, over `domain`, over `__init__conf__`.
-  A second contract forbids `domain` and `application` to import pydantic, httpx2, filelock, the
-  configuration and logging libraries, or click and rich. `make test` and CI enforce both
-  (`[tool.importlinter]` in `pyproject.toml`) with import-linter.
+- Keep the layer direction intact. [module_reference.md](docs/systemdesign/module_reference.md)
+  lists the layers and the other import rules; `make test` and CI enforce them with import-linter
+  (`[tool.importlinter]` in `pyproject.toml`).
 - Prefer small, single-purpose modules and functions.
 - `snake_case` for functions and modules, `PascalCase` for classes.
 - Modern type hints (`X | None` over `Optional[X]`), Google-style docstrings with doctests.
@@ -47,13 +44,13 @@ workflow and the checks a change must pass before it merges. For the tooling det
 - Name tests for the behavior under test and keep each case focused.
 - Mark OS constraints with the provided markers (`@pytest.mark.os_agnostic`,
   `@pytest.mark.os_windows`, and the rest declared in `pyproject.toml`).
-- Mark a test that needs an external resource (Amazon's sandbox, a network service) with both
+- Mark a test that needs an external resource (a GLS test system, a network service) with both
   `@pytest.mark.integration` and `@pytest.mark.local_only`: `integration` keeps it out of
   `make test` (it runs via `make testintegration`), and `local_only` keeps it out of CI, which
   deselects only that marker.
 - When you add or change a CLI behavior or metadata, update the matching test in
-  `tests/test_cli.py` (the root group, `info`, `main`), `tests/test_cli_commands.py` (the SP-API
-  commands), `tests/test_metadata.py`, or `tests/test_module_entry.py`.
+  `tests/test_cli.py` (envelope, exit codes, files), `tests/test_cli_requests.py` (what each
+  command sends), `tests/test_metadata.py`, or `tests/test_module_entry.py`.
 
 ## 5. Before opening a PR
 
@@ -66,6 +63,6 @@ workflow and the checks a change must pass before it merges. For the tooling det
 
 ## 6. Security and configuration
 
-- Never commit secrets. Tokens (Codecov, GitHub) and SP-API credentials belong in `.env`
+- Never commit secrets. Tokens (Codecov, GitHub) and GLS credentials belong in `.env`
   (git-ignored) or CI secrets. Releases publish through a PyPI Trusted Publisher, never a token.
 - Sanitize any payload before you log or render it.

@@ -12,7 +12,8 @@ bundled defaults, application, host and user configuration files, a `.env` file,
 
 The bundled file
 [defaultconfig.d/20-gls.toml](../src/lib_gls_api/defaultconfig.d/20-gls.toml) describes every
-key, its default and its limits. An empty string means "not set".
+key, its default and its limits. For a key whose default is empty, an
+empty string means "not set"; every other key refuses it.
 
 ## Required
 
@@ -40,8 +41,9 @@ destination in its environment or in a configuration file.
 ## Other rules
 
 - Plain `http` is accepted only for a server on this machine.
-- `http.max_retries` applies to requests that change nothing. A request that may have created or
-  changed something is never sent again.
+- `http.max_retries` applies to requests that change nothing, and to what is certain to have changed
+  nothing: a connection that could not be made, and the token request. A request that may have created
+  or changed something is never sent again.
 - A request that changes something is sent only while more than half of `http.request_timeout` (or
   of `http.call_timeout`, when that is shorter) is left. Otherwise the call ends as `not_sent`.
 
