@@ -1,0 +1,523 @@
+"""What every model shares: the text rule of requests, the tolerance of answers, reading and writing.
+
+Requests are strict: an unknown field or a character GLS refuses fails before anything is sent.
+Answers are tolerant: a parcel exists once GLS has answered, so an odd value beside its TrackID
+must not cost the caller the TrackID.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import logging
+import math
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
+from uuid import UUID
+
+import pydantic_core
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, ValidationInfo, ValidatorFunctionWrapHandler, WrapValidator
+
+from ..adapters.wire import read_json
+from ..domain.errors import FieldProblem, problem_line
+from ..domain.text import first_forbidden, shown_character
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+
+__all__ = [
+    "Amount",
+    "AnswerFormatError",
+    "AnswerModel",
+    "Count",
+    "CountryCode",
+    "Flag",
+    "Lenient",
+    "LenientDate",
+    "LenientDecimal",
+    "LenientMoment",
+    "LenientText",
+    "Many",
+    "RequestDate",
+    "RequestModel",
+    "Text10",
+    "Text12",
+    "Text20",
+    "Text35",
+    "Text40",
+    "Text50",
+    "Text80",
+    "Text121",
+    "Text160",
+    "Text255",
+    "TrackId",
+    "Weight",
+    "as_day",
+    "as_fields",
+    "as_items",
+    "checked_text",
+    "decoded_bytes",
+    "known_or_text",
+    "plain_number",
+    "read_answer",
+    "read_value",
+    "read_weight",
+    "to_json_bytes",
+    "wire_value",
+]
+
+_logger = logging.getLogger("lib_gls_api")
+
+_M = TypeVar("_M", bound=BaseModel)
+_E = TypeVar("_E", bound=StrEnum)
+_T = TypeVar("_T")
+
+# --- requests ----------------------------------------------------------------------------------
+
+_DECIMAL_TEXT = re.compile(r"[0-9]{1,12}(\.[0-9]{1,12})?")
+_DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_COUNTRY = re.compile(r"[A-Za-z]{2}")
+_TRACK_ID = re.compile(r"[A-Za-z0-9]{1,8}")
+_LARGEST_NUMBER = Decimal(10) ** 9
+
+
+class RequestModel(BaseModel):
+    """A part of a request; unknown fields are refused, and an error never repeats a value."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    def wire(self) -> dict[str, object]:
+        """Return the JSON object GLS expects: its keys, no empty fields, no ``kind``.
+
+        Returns:
+            The object, made of the plain JSON types.
+        """
+        found: dict[str, object] = {}
+        for name, field in type(self).model_fields.items():
+            value: object = getattr(self, name)
+            if name == "kind" or value is None or value == ():
+                continue
+            found[field.serialization_alias or name] = wire_value(value)
+        return found
+
+
+def wire_value(value: object) -> object:
+    """Return ``value`` as GLS expects it in JSON.
+
+    Args:
+        value: The value of a field that is set.
+
+    Returns:
+        A plain JSON value.
+
+    Raises:
+        TypeError: No field of a request has this type.
+
+    Examples:
+        >>> wire_value(Decimal("1E+1")), wire_value(date(2026, 12, 1)), wire_value(b"abc")
+        ('10', '2026-12-01', 'YWJj')
+    """
+    if isinstance(value, RequestModel):
+        return value.wire()
+    if isinstance(value, tuple):
+        return [wire_value(item) for item in cast("tuple[object, ...]", value)]
+    if isinstance(value, (bool, int)):
+        return value
+    return _wire_text(value)
+
+
+def _wire_text(value: object) -> str:
+    found: str | None = None
+    if isinstance(value, (str, UUID)):
+        found = str(value)
+    elif isinstance(value, (Decimal, float)):
+        found = plain_number(value)
+    elif isinstance(value, date):
+        found = value.isoformat()
+    elif isinstance(value, bytes):
+        found = base64.b64encode(value).decode("ascii")
+    if found is None:
+        raise TypeError(f"no JSON form for a {type(value).__name__}")
+    return found
+
+
+def plain_number(value: Decimal | float) -> str:
+    """Return a number in plain notation, never with an exponent.
+
+    Args:
+        value: A finite number of ordinary size; a float is rounded to 10 decimals.
+
+    Returns:
+        The text.
+
+    Examples:
+        >>> plain_number(Decimal("12.50")), plain_number(48.2), plain_number(1e-05)
+        ('12.50', '48.2', '0.00001')
+    """
+    return format(value if isinstance(value, Decimal) else Decimal(repr(round(value, 10))), "f")
+
+
+def to_json_bytes(tree: Mapping[str, object]) -> bytes:
+    """Return a JSON object as UTF-8.
+
+    Args:
+        tree: Plain JSON values, as :func:`wire_value` returns them.
+
+    Returns:
+        The text.
+
+    Examples:
+        >>> to_json_bytes({"Weight": "2.5"})
+        b'{"Weight":"2.5"}'
+    """
+    return pydantic_core.to_json(tree)
+
+
+def checked_text(text: str) -> str:
+    """Return ``text`` when GLS accepts it in a text field.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The same text.
+
+    Raises:
+        ValueError: It is blank or holds a character GLS refuses; the message names the character.
+
+    Examples:
+        >>> checked_text("Sample Street 1")
+        'Sample Street 1'
+        >>> checked_text("Example, Erika")
+        Traceback (most recent call last):
+        ...
+        ValueError: holds ',', which GLS refuses (clean_text replaces it)
+    """
+    if not text.strip():
+        raise ValueError("is blank")
+    refused = first_forbidden(text)
+    if refused is not None:
+        raise ValueError(f"holds {shown_character(refused)}, which GLS refuses (clean_text replaces it)")
+    return text
+
+
+_CHECKED = AfterValidator(checked_text)
+
+Text10 = Annotated[str, Field(max_length=10), _CHECKED]
+Text12 = Annotated[str, Field(max_length=12), _CHECKED]
+Text20 = Annotated[str, Field(max_length=20), _CHECKED]
+Text35 = Annotated[str, Field(max_length=35), _CHECKED]
+Text40 = Annotated[str, Field(max_length=40), _CHECKED]
+Text50 = Annotated[str, Field(max_length=50), _CHECKED]
+Text80 = Annotated[str, Field(max_length=80), _CHECKED]
+Text121 = Annotated[str, Field(max_length=121), _CHECKED]
+Text160 = Annotated[str, Field(max_length=160), _CHECKED]
+Text255 = Annotated[str, Field(max_length=255), _CHECKED]
+
+
+def _country_code(text: str) -> str:
+    if _COUNTRY.fullmatch(text) is None:
+        raise ValueError("must be the two letters of ISO 3166")
+    return text.upper()
+
+
+def _track_id(text: str) -> str:
+    if _TRACK_ID.fullmatch(text) is None:
+        raise ValueError("must be 1 to 8 letters and digits")
+    return text
+
+
+CountryCode = Annotated[str, AfterValidator(_country_code)]
+TrackId = Annotated[str, AfterValidator(_track_id)]
+
+
+def _day(value: object) -> date:
+    # Without this, pydantic reads a number as seconds since 1970 and cuts the time off a datetime.
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str) and _DATE_TEXT.fullmatch(value):
+        return date.fromisoformat(value)
+    raise ValueError("must be a date, as text YYYY-MM-DD")
+
+
+RequestDate = Annotated[date, BeforeValidator(_day)]
+
+
+def _decimal(value: object) -> Decimal:
+    """Return a positive number that keeps every digit; a float is read through its shortest text."""
+    if isinstance(value, float) and math.isfinite(value) and value < _LARGEST_NUMBER:
+        value = plain_number(value)
+    if isinstance(value, str) and _DECIMAL_TEXT.fullmatch(value):
+        return Decimal(value)
+    if isinstance(value, int) and not isinstance(value, bool) and value < _LARGEST_NUMBER:
+        return Decimal(value)
+    # The size is checked before anything formats it: 1E+999999999 is a short Decimal and a long text.
+    if isinstance(value, Decimal) and value.is_finite() and value.adjusted() < _LARGEST_NUMBER.adjusted():
+        return value
+    raise ValueError("must be a plain number such as 12.50, below 1000000000")
+
+
+def _two_decimals(value: Decimal) -> Decimal:
+    if value <= 0:
+        raise ValueError("must be above 0")
+    cents = round(value, 2)
+    if cents != value:
+        raise ValueError("may have at most 2 decimals")
+    # 1.500 has two decimals and a zero too many; 2 and 2.5 stay as they are.
+    return cents if len(str(value)) > len(str(cents)) else value
+
+
+def _heavy_enough(value: Decimal) -> Decimal:
+    if value <= Decimal("0.10"):
+        raise ValueError("must be above 0.10 kg")
+    return value
+
+
+#: A positive number with at most 2 decimals: money, or the weight of a part.
+Amount = Annotated[Decimal, BeforeValidator(_decimal), AfterValidator(_two_decimals)]
+#: The weight of a parcel in kilograms.
+Weight = Annotated[Decimal, BeforeValidator(_decimal), AfterValidator(_two_decimals), AfterValidator(_heavy_enough)]
+Count = Annotated[int, Field(strict=True, ge=1, le=999_999)]
+Flag = Annotated[bool, Field(strict=True)]
+
+
+def read_weight(value: Decimal | float | str) -> Decimal:
+    """Return the weight of a parcel.
+
+    Args:
+        value: Kilograms as a number or as plain text.
+
+    Returns:
+        The weight.
+
+    Raises:
+        ValueError: It is no plain number, not above 0.10, or has more than 2 decimals.
+
+    Examples:
+        >>> read_weight(2.5), read_weight("12.50")
+        (Decimal('2.5'), Decimal('12.50'))
+    """
+    return _heavy_enough(_two_decimals(_decimal(value)))
+
+
+# --- both --------------------------------------------------------------------------------------
+
+
+def known_or_text(kind: type[_E], *, check: Callable[[str], str] | None = None) -> Callable[[object], _E | str]:
+    """Return a validator for a field that holds a known value or any other text.
+
+    A plain pydantic union of the enum and ``str`` returns text for the known values too.
+
+    Args:
+        kind: The known values.
+        check: Applied to a text that is no known value.
+
+    Returns:
+        The validator, for ``BeforeValidator``.
+    """
+    members = {member.value: member for member in kind}
+
+    def read(value: object) -> _E | str:
+        if not isinstance(value, str):
+            raise ValueError("must be a text")
+        found = members.get(str(value))
+        if found is not None:
+            return found
+        return str(value) if check is None else check(str(value))
+
+    return read
+
+
+def decoded_bytes(value: object) -> bytes:
+    """Return the bytes of a base64 text; bytes are returned as they are.
+
+    Args:
+        value: The text; line breaks inside are fine.
+
+    Returns:
+        The bytes.
+
+    Raises:
+        ValueError: It is neither.
+
+    Examples:
+        >>> decoded_bytes("YWJj")
+        b'abc'
+    """
+    if isinstance(value, bytes):
+        return value
+    if isinstance(value, str):
+        try:
+            return base64.b64decode("".join(value.split()), validate=True)
+        except (binascii.Error, ValueError):
+            pass
+    raise ValueError("is not base64")
+
+
+# --- answers -----------------------------------------------------------------------------------
+
+
+class AnswerFormatError(ValueError):
+    """An answer does not have the documented form.
+
+    Attributes:
+        problems: What does not fit; no values.
+    """
+
+    def __init__(self, problems: Sequence[FieldProblem]) -> None:
+        """Create the error."""
+        super().__init__("; ".join(str(problem) for problem in problems))
+        self.problems = tuple(problems)
+
+
+class AnswerModel(BaseModel):
+    """A part of an answer; unknown fields are ignored, no text is changed.
+
+    It can be built from its own ``model_dump()`` too, so an answer can be stored and read again.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True, validate_by_name=True, validate_by_alias=True, ser_json_bytes="base64")
+
+
+def _lenient(value: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+    if value is None:
+        return None
+    try:
+        return handler(value)
+    except (ValueError, ArithmeticError):
+        _logger.warning("GLS sent a value that cannot be read; %s is None", info.field_name)
+        return None
+
+
+#: An unreadable value becomes None, with a warning that names the field.
+Lenient = WrapValidator(_lenient)
+
+
+def _as_text(value: object) -> object:
+    return str(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else value
+
+
+def as_day(value: object) -> object:
+    """Return the day of an ISO date; a time after it is dropped.
+
+    Args:
+        value: The text, or a date.
+
+    Returns:
+        The day.
+
+    Raises:
+        ValueError: It is neither.
+
+    Examples:
+        >>> as_day("2026-12-01T10:00:00+01:00")
+        datetime.date(2026, 12, 1)
+    """
+    if isinstance(value, str) and _DATE_TEXT.fullmatch(value[:10]) and value[10:11] in {"", "T", " "}:
+        return date.fromisoformat(value[:10])
+    if isinstance(value, date):
+        return value
+    raise ValueError("is not a date")
+
+
+LenientText = Annotated[str | None, BeforeValidator(_as_text), Lenient]
+
+
+def _as_moment(value: object) -> object:
+    # Text only: pydantic reads a bare number as seconds since 1970.
+    if isinstance(value, str):
+        return datetime.fromisoformat(value)
+    if isinstance(value, datetime):
+        return value
+    raise ValueError("is not a date with a time")
+
+
+LenientDate = Annotated[date | None, BeforeValidator(as_day), Lenient]
+LenientMoment = Annotated[datetime | None, BeforeValidator(_as_moment), Lenient]
+LenientDecimal = Annotated[Decimal | None, Lenient]
+
+
+def as_items(value: object) -> list[object]:
+    """Return the entries of a list GLS may also send as null or as its single entry.
+
+    Args:
+        value: The JSON value.
+
+    Returns:
+        The entries that are not null.
+
+    Examples:
+        >>> as_items(None), as_items("A"), as_items(["A", None])
+        ([], ['A'], ['A'])
+    """
+    items = cast("list[object]", value) if isinstance(value, (list, tuple)) else [value]
+    return [item for item in items if item is not None]
+
+
+Many = BeforeValidator(as_items)
+
+
+def as_fields(value: object) -> dict[str, object]:
+    """Return a JSON object, or an empty one for anything else.
+
+    Args:
+        value: The JSON value.
+
+    Returns:
+        Its fields.
+    """
+    return cast("dict[str, object]", value) if isinstance(value, dict) else {}
+
+
+def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = ()) -> _M:
+    """Return ``value`` as a model.
+
+    Args:
+        kind: The model.
+        value: A JSON value.
+        at: Where the value stands in the answer.
+
+    Returns:
+        The model.
+
+    Raises:
+        AnswerFormatError: It does not fit.
+    """
+    try:
+        return kind.model_validate(value)
+    except ValidationError as error:
+        problems = [problem_line((*at, *line["loc"]), message=line["msg"], empty="<answer>") for line in error.errors(include_url=False, include_input=False)]
+    except (ArithmeticError, RecursionError) as error:
+        problems = [problem_line(at, message=f"cannot be read ({type(error).__name__})", empty="<answer>")]
+    raise AnswerFormatError(problems)
+
+
+def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
+    """Return the body of an answer as a model.
+
+    Args:
+        kind: The model.
+        body: The JSON text.
+        key: The one field of the outer object that holds the model, or None for the object itself.
+
+    Returns:
+        The model.
+
+    Raises:
+        AnswerFormatError: The body is no JSON, no object, or does not fit the model.
+    """
+    try:
+        value = read_json(body)
+    except ValueError:
+        value = None
+    if not isinstance(value, dict):
+        raise AnswerFormatError([FieldProblem(field="<answer>", message="is not a JSON object")])
+    if key is None:
+        return read_value(kind, cast("object", value))
+    inner = cast("dict[str, object]", value).get(key)
+    if inner is None:
+        raise AnswerFormatError([FieldProblem(field=key, message="is missing")])
+    return read_value(kind, inner, at=(key,))

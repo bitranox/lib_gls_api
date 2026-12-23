@@ -137,6 +137,14 @@ select = [
   "PLW",         # pylint warnings
 ]
 
+# A model reads its annotations at run time, so their imports cannot move under TYPE_CHECKING.
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+  "pydantic.BaseModel",
+  "lib_gls_api.models._base.AnswerModel",
+  "lib_gls_api.models._base.RequestModel",
+]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
