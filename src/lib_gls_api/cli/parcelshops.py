@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import rich_click as click
 
-from ..adapters.files import atomic_create, atomic_write, refuse_existing
+from ..commands.parcelshops import save_shops
 from ..domain.enums import ParcelShopType
 from ..domain.errors import NotFoundError
 from ..models.parcelshops import DEFAULT_KM, AddressSearch, LocationSearch
@@ -17,9 +15,7 @@ from .context import CLICK_CONTEXT_SETTINGS
 from .runner import COMMAND, Result, client_of, json_option, run
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
-
-    from ..client import ParcelShopStream
+    from collections.abc import Callable
 
 __all__ = ["parcelshops"]
 
@@ -46,12 +42,6 @@ def get(ctx: click.Context, *, shop_id: str, as_json: bool) -> None:
     run(ctx, work, as_json=as_json)
 
 
-def _lines(shops: ParcelShopStream, count: list[int]) -> Iterator[bytes]:
-    for shop in shops:
-        count[0] += 1
-        yield json.dumps(shop.model_dump(mode="json"), ensure_ascii=True).encode("ascii") + b"\n"
-
-
 @parcelshops.command("country", **COMMAND)
 @argument("country_code", metavar="CC")
 @option("--out", "target", required=True, metavar="FILE", help="A file with one shop per line (JSON)")
@@ -62,15 +52,9 @@ def country(ctx: click.Context, *, country_code: str, target: str, overwrite: bo
     """Save every parcel shop of a country."""
 
     def work() -> Result:
-        path = Path(target)
-        if not overwrite:
-            refuse_existing(path)
-        count = [0]
-        with client_of(ctx, changes=False) as client, client.open_parcel_shops(country_code) as shops:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write = atomic_write if overwrite else atomic_create
-            write(path, chunks=_lines(shops, count))
-        return Result({"shops": count[0], "file": target}, no=count[0] == 0)
+        with client_of(ctx, changes=False) as client:
+            count = save_shops(client, country_code, target, overwrite=overwrite)
+        return Result({"shops": count, "file": target}, no=count == 0)
 
     run(ctx, work, as_json=as_json)
 

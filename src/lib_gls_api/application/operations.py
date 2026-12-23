@@ -39,6 +39,7 @@ __all__ = [
     "OperationSpec",
     "RawResponse",
     "SpooledResponse",
+    "version_page",
 ]
 
 
@@ -84,6 +85,16 @@ OPEN_PARCEL_SHOPS = OperationSpec("open_parcel_shops", method=HttpMethod.GET, pa
 PARCEL_SHOPS_NEAR_ADDRESS = OperationSpec("parcel_shops_near_address", method=HttpMethod.POST, path="/parcelshop/address", repeatable=True)
 PARCEL_SHOPS_NEAR_LOCATION = OperationSpec("parcel_shops_near_location", method=HttpMethod.POST, path="/parcelshop/distance", repeatable=True)
 ORDER_PICKUP = OperationSpec("order_pickup", method=HttpMethod.POST, path="/sporadiccollection", repeatable=False)
+
+
+def version_page(path: str) -> OperationSpec:
+    """Return the request for the version page of the backend, which stands outside the API's path.
+
+    Args:
+        path: Where the page is; GLS documents no path for it, so the caller sets it.
+    """
+    return OperationSpec("info", method=HttpMethod.GET, path=path, repeatable=True, prefixed=False)
+
 
 #: Every operation; the client has one method of the same name for each.
 OPERATIONS: tuple[OperationSpec, ...] = (
