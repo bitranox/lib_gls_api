@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import re
 import urllib.parse
-from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Self
@@ -22,18 +21,16 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 
 from . import __init__conf__
 from .domain.credentials import BasicCredentials, OAuthCredentials
-from .domain.enums import LabelFormat, TemplateSet
+from .domain.enums import AuthMethod, LabelFormat, TemplateSet, TokenAuthStyle
 from .domain.errors import ConfigurationError, FieldProblem, problem_line
 from .domain.text import first_forbidden, shown_character
 from .domain.timeouts import MAX_TIMEOUT_SECONDS
 from .domain.urls import HTTPS_OR_LOOPBACK_RULE, is_https_or_loopback
 
 __all__ = [
-    "AuthMethod",
     "GlsSettings",
     "HttpSettings",
     "LabelSettings",
-    "TokenAuthStyle",
     "get_config",
     "get_default_config_path",
     "load_settings",
@@ -49,20 +46,6 @@ _URL_PATH = re.compile(r"/[A-Za-z0-9._~!$&'()*+,;=:@/-]*")
 #: could read as two different hosts.
 _AUTHORITY = re.compile(r"(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?")
 _REQUESTER = re.compile(r"[\x20-\x7e]{1,100}")
-
-
-class AuthMethod(StrEnum):
-    """How the client identifies itself: ``basic`` on web backends, ``oauth2`` on ShipIT Farm."""
-
-    BASIC = "basic"
-    OAUTH2 = "oauth2"
-
-
-class TokenAuthStyle(StrEnum):
-    """Where the client credentials of a token request go: the header or the form."""
-
-    BASIC = "basic"
-    POST = "post"
 
 
 def _setting_text(value: object) -> object:

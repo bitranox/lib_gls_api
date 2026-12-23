@@ -1,0 +1,186 @@
+"""Authentication: HTTP Basic, and tokens from a real token server."""
+
+from __future__ import annotations
+
+import base64
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from fake_gls import (
+    CLIENT_SECRET,
+    PREFIX,
+    TOKEN_PATH,
+    Behaviour,
+    FakeClock,
+    Hangup,
+    Recorded,
+    Reply,
+    Silent,
+    answer,
+    make_settings,
+    refusal,
+    running_server,
+    token,
+)
+
+from lib_gls_api.application.operations import CREATE_SHIPMENT, FIND_PARCELS, OperationRequest
+from lib_gls_api.composition import ClientOverrides, create_transport
+from lib_gls_api.domain.errors import ApiError, AuthenticationError, GlsError, NetworkError, Outcome, RequestTimeoutError, ServerError, ThrottledError
+
+if TYPE_CHECKING:
+    from fake_gls import FakeServer
+
+    from lib_gls_api.adapters.transport import ShipItTransport
+
+pytestmark = pytest.mark.os_agnostic
+
+
+def _transport(server: FakeServer, *, clock: FakeClock | None = None, http: dict[str, Any] | None = None, **changes: Any) -> ShipItTransport:
+    settings = make_settings(server, http=http, **{"auth": "oauth2", **changes})
+    return server.owns(create_transport(settings, overrides=ClientOverrides(clock=clock or FakeClock(), jitter=lambda: 1.0)))
+
+
+def _read(transport: ShipItTransport) -> None:
+    transport.call(OperationRequest(FIND_PARCELS, body=b"{}"))
+
+
+def _token_requests(server: FakeServer) -> list[Recorded]:
+    return [request for request in server.requests if request.path == TOKEN_PATH]
+
+
+def test_basic_credentials_go_out_in_utf_8() -> None:
+    with running_server([answer({})]) as server:
+        _read(_transport(server, auth="basic", username="käse", password="pä:ß"))
+    assert server.requests[0].headers["authorization"] == "Basic " + base64.b64encode("käse:pä:ß".encode()).decode()
+
+
+def test_client_credentials_go_into_the_header_by_default() -> None:
+    with running_server([token(), answer({})]) as server:
+        _read(_transport(server, client_id="shop id", client_secret="a+b/c:d", scope="one two"))
+    request = server.requests[0]
+    assert request.method == "POST"
+    assert urllib.parse.parse_qs(request.body.decode()) == {"grant_type": ["client_credentials"], "scope": ["one two"]}
+    assert request.headers["content-type"] == "application/x-www-form-urlencoded"
+    assert request.headers["authorization"] == "Basic " + base64.b64encode(b"shop+id:a%2Bb%2Fc%3Ad").decode()
+    assert server.requests[1].headers["authorization"] == "Bearer Token-Marker-1"
+
+
+def test_client_credentials_can_go_into_the_form() -> None:
+    with running_server([token(), answer({})]) as server:
+        _read(_transport(server, token_auth="post"))
+    form = urllib.parse.parse_qs(server.requests[0].body.decode())
+    assert form == {"grant_type": ["client_credentials"], "client_id": ["shop-client"], "client_secret": [CLIENT_SECRET]}
+    assert "authorization" not in server.requests[0].headers
+
+
+@pytest.mark.parametrize(
+    ("more", "used_until"),
+    [
+        ({"expires_in": 3600}, 3540.0),
+        ({"expires_in": "3600"}, 3540.0),
+        ({"expires_in": 60}, 30.0),
+        ({"expires_in": None}, 240.0),
+        ({"expires_in": "soon"}, 240.0),
+        ({"expires_in": -1}, 240.0),
+        ({"token_type": "bearer"}, 3540.0),
+        ({"token_type": None}, 3540.0),
+    ],
+    ids=["number", "text", "short", "absent", "unreadable", "negative", "lower-case", "no-type"],
+)
+def test_a_token_is_replaced_before_it_ends(more: dict[str, object], used_until: float) -> None:
+    clock = FakeClock()
+
+    def reply(request: Recorded) -> Behaviour:
+        return token(more=more) if request.path == TOKEN_PATH else answer({})
+
+    with running_server(reply) as server:
+        transport = _transport(server, clock=clock)
+        _read(transport)
+        clock.advance(used_until - 1)
+        _read(transport)
+        before = len(_token_requests(server))
+        clock.advance(1)
+        _read(transport)
+    assert (before, len(_token_requests(server))) == (1, 2)
+
+
+def test_eight_threads_fetch_one_token() -> None:
+    def reply(request: Recorded) -> Behaviour:
+        return token() if request.path == TOKEN_PATH else answer({})
+
+    with running_server(reply) as server, ThreadPoolExecutor(8) as pool:
+        transport = _transport(server)
+        for done in [pool.submit(_read, transport) for _ in range(8)]:
+            done.result()
+    assert len(_token_requests(server)) == 1
+    assert len(server.requests) == 9
+
+
+@pytest.mark.parametrize(
+    ("behaviour", "kind", "attempts"),
+    [
+        (answer({"error": "invalid_client", "error_description": "Secret-Text"}, status=401), AuthenticationError, 1),
+        (answer({"error": "Secret Text"}, status=400), AuthenticationError, 1),
+        (Reply(status=403, body=b"Secret-Text"), AuthenticationError, 1),
+        (Reply(status=404, body=b"Secret-Text"), AuthenticationError, 1),
+        (Reply(status=302, headers={"location": "/Secret-Text"}), AuthenticationError, 1),
+        (Reply(body=b"Secret-Text"), AuthenticationError, 1),
+        (Reply(body=b"x" * 100000), AuthenticationError, 1),
+        (answer({"token_type": "Bearer"}), AuthenticationError, 1),
+        (answer({"access_token": ""}), AuthenticationError, 1),
+        (answer({"access_token": 5}), AuthenticationError, 1),
+        (answer({"access_token": "Secret Text"}), AuthenticationError, 1),
+        (answer({"access_token": "Secret-Text\r\nX: y"}), AuthenticationError, 1),
+        (answer({"access_token": "Secret-Text", "token_type": "mac"}), AuthenticationError, 1),
+        (answer(["Secret-Text"]), AuthenticationError, 1),
+        (Reply(status=503), ServerError, 3),
+        (Reply(status=408), ServerError, 3),
+        (Reply(status=429), ThrottledError, 3),
+        (Hangup(), NetworkError, 3),
+        (Silent(), RequestTimeoutError, 1),
+    ],
+    ids=range(19),
+)
+@pytest.mark.parametrize(("spec", "outcome"), [(CREATE_SHIPMENT, Outcome.NOT_SENT), (FIND_PARCELS, None)], ids=["write", "read"])
+def test_a_failed_token_request_sends_no_operation(behaviour: Behaviour, kind: type[GlsError], attempts: int, spec: Any, outcome: Outcome | None) -> None:
+    http = {"token_timeout": 0.5} if isinstance(behaviour, Silent) else {}
+    with running_server([behaviour] * 4) as server:
+        transport = _transport(server, http=http)
+        with pytest.raises(GlsError) as caught:
+            transport.call(OperationRequest(spec, body=b"{}", references=("ORDER-1",)))
+    error = caught.value
+    assert type(error) is kind
+    assert error.outcome is outcome
+    assert "Secret" not in f"{error}{error!r}"
+    assert (error.__cause__, error.__context__) == (None, None)
+    assert "token_request" in str(error)
+    assert len(server.requests) == attempts
+    assert not [request for request in server.requests if request.path.startswith(PREFIX)]
+
+
+def test_the_oauth_error_word_is_the_code() -> None:
+    with running_server([answer({"error": "invalid_client"}, status=401)]) as server, pytest.raises(ApiError) as caught:
+        _read(_transport(server))
+    assert caught.value.code == "invalid_client"
+
+
+def test_the_token_request_shares_the_budget_of_the_call() -> None:
+    clock = FakeClock()
+    with running_server([Reply(status=503)] * 9) as server, pytest.raises(ServerError):
+        _read(_transport(server, clock=clock, http={"call_timeout": 2.5, "max_retries": 9}))
+    assert clock.sleeps == [1.0]
+
+
+def test_an_exhausted_budget_after_the_token_sends_nothing() -> None:
+    clock = FakeClock()
+
+    def slow(request: Recorded) -> Behaviour:
+        clock.advance(700)
+        return refusal(None) if request.path != TOKEN_PATH else token()
+
+    with running_server(slow) as server, pytest.raises(RequestTimeoutError) as caught:
+        _transport(server, clock=clock).call(OperationRequest(CREATE_SHIPMENT, body=b"{}"))
+    assert caught.value.outcome is Outcome.NOT_SENT
+    assert len(server.requests) == 1

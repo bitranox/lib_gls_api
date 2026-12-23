@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 __all__ = [
+    "AuthMethod",
     "BarcodeContentType",
     "BarcodeType",
     "CancellationResult",
@@ -18,8 +19,23 @@ __all__ = [
     "ReturnQrFormat",
     "ServiceName",
     "TemplateSet",
+    "TokenAuthStyle",
     "Weekday",
 ]
+
+
+class AuthMethod(StrEnum):
+    """How the client identifies itself: ``basic`` on web backends, ``oauth2`` on ShipIT Farm."""
+
+    BASIC = "basic"
+    OAUTH2 = "oauth2"
+
+
+class TokenAuthStyle(StrEnum):
+    """Where the client credentials of a token request go: the header or the form."""
+
+    BASIC = "basic"
+    POST = "post"
 
 
 class Product(StrEnum):

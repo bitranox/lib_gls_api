@@ -134,6 +134,9 @@ class HttpRequest:
     body: bytes | None = field(default=None, repr=False)
 
 
+_SUCCESSES = range(200, 300)
+
+
 @dataclass(frozen=True, slots=True)
 class RawResponse:
     """An answer read whole.
@@ -147,6 +150,11 @@ class RawResponse:
     status: int
     headers: Mapping[str, str] = field(repr=False)
     body: bytes = field(repr=False)
+
+    @property
+    def succeeded(self) -> bool:
+        """Whether the status is 2xx."""
+        return self.status in _SUCCESSES
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +172,11 @@ class SpooledResponse:
     headers: Mapping[str, str] = field(repr=False)
     body: bytes = field(repr=False)
     file: BinaryIO = field(repr=False)
+
+    @property
+    def succeeded(self) -> bool:
+        """Whether the status is 2xx."""
+        return self.status in _SUCCESSES
 
     def close(self) -> None:
         """Delete the temporary file."""
@@ -209,20 +222,23 @@ class ExchangeFailedError(Exception):
         kind: What went wrong.
         state: Whether the request can have reached the server.
         reason: The failure in words that hold nothing of the request.
+        seconds: For a missed deadline, how long it was.
         body: For an answer above the size limit, what was read of it.
     """
 
-    def __init__(self, reason: str, *, kind: FailureKind, state: SendState = SendState.MAYBE_SENT, body: bytes = b"") -> None:
+    def __init__(self, reason: str, *, kind: FailureKind, state: SendState = SendState.MAYBE_SENT, seconds: float = 0.0, body: bytes = b"") -> None:
         """Create the failure.
 
         Args:
             reason: The failure in words that hold nothing of the request.
             kind: What went wrong.
             state: Whether the request can have reached the server.
+            seconds: For a missed deadline, how long it was.
             body: What was read of an answer above the size limit.
         """
         super().__init__(reason)
         self.kind = kind
         self.state = state
         self.reason = reason
+        self.seconds = seconds
         self.body = body

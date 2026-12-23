@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from lib_gls_api.config import AuthMethod, GlsSettings, HttpSettings, LabelSettings, get_default_config_path, load_settings, settings_from_section
+from lib_gls_api.config import GlsSettings, HttpSettings, LabelSettings, get_default_config_path, load_settings, settings_from_section
 from lib_gls_api.domain.credentials import BasicCredentials, OAuthCredentials
-from lib_gls_api.domain.enums import LabelFormat, TemplateSet
+from lib_gls_api.domain.enums import AuthMethod, LabelFormat, TemplateSet
 from lib_gls_api.domain.errors import ConfigurationError, Outcome
 
 pytestmark = pytest.mark.os_agnostic

@@ -19,7 +19,7 @@ __all__ = ["call_with_deadline"]
 _T = TypeVar("_T")
 
 
-def call_with_deadline(work: Callable[[], _T], *, timeout: float) -> _T:
+def call_with_deadline(work: Callable[[], _T], *, timeout: float, discard: Callable[[_T], None]) -> _T:
     """Run ``work`` on a worker thread; give the caller control back after ``timeout`` seconds.
 
     The worker is never waited for: after a timeout it may run on in the background until the peer
@@ -30,6 +30,8 @@ def call_with_deadline(work: Callable[[], _T], *, timeout: float) -> _T:
         work: The blocking call.
         timeout: Seconds the caller waits, at most
             :data:`~lib_gls_api.domain.timeouts.MAX_TIMEOUT_SECONDS`.
+        discard: Releases a result that nobody receives, because it came after the deadline or
+            after an interrupt.
 
     Returns:
         Whatever ``work`` returned.
@@ -39,14 +41,24 @@ def call_with_deadline(work: Callable[[], _T], *, timeout: float) -> _T:
         BaseException: Whatever ``work`` raised.
 
     Examples:
-        >>> call_with_deadline(lambda: 42, timeout=10.0)
+        >>> call_with_deadline(lambda: 42, timeout=10.0, discard=print)
         42
     """
+
+    def drop(late: Future[_T]) -> None:
+        if late.exception() is None:
+            discard(late.result())
+
     # Not a ThreadPoolExecutor: Python joins its threads at interpreter exit, so a worker left
     # behind by a timeout would hold the process open.
     future: Future[_T] = Future()
     threading.Thread(target=_run, args=(work, future), name="lib_gls_api-http", daemon=True).start()
-    return future.result(timeout=timeout)
+    try:
+        return future.result(timeout=timeout)
+    except BaseException:
+        # Runs at once when the result arrived in the meantime, else when it arrives.
+        future.add_done_callback(drop)
+        raise
 
 
 def _run(work: Callable[[], _T], future: Future[_T]) -> None:
