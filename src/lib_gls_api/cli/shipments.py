@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import rich_click as click
 
 from ..commands.cancel import cancel_all
-from ..commands.labels import LabelTarget
+from ..commands.labels import Expected, LabelTarget
 from ..commands.requests import read_request
 from ..domain.enums import Product
 from ..models.addresses import Place
@@ -53,13 +53,13 @@ def ship(ctx: click.Context, *, request: BinaryIO, directory: str, as_json: bool
         stem = files["stem"]
         target = LabelTarget(directory, stem=None if stem is None else str(stem), overwrite=bool(files["overwrite"]), operation="ship")
         with client_of(ctx) as client:
-            return Result(
-                target.keep(
-                    lambda: client.create_shipment(
-                        asked.shipment, printing=asked.printing, custom_content=asked.custom_content, return_options=asked.return_options
-                    )
-                )
+            data, missing = target.keep(
+                lambda: client.create_shipment(
+                    asked.shipment, printing=asked.printing, custom_content=asked.custom_content, return_options=asked.return_options
+                ),
+                expected=Expected.of(asked),
             )
+        return Result(data, warnings=missing)
 
     run(ctx, work, as_json=as_json)
 
@@ -118,7 +118,8 @@ def reprint(ctx: click.Context, *, directory: str, as_json: bool, **given: str |
         printing = None if label_format is None else ReturnLabels.of(label_format, template=template or "NONE")
         target = LabelTarget(directory, stem=stem, overwrite=overwrite, operation="reprint")
         with client_of(ctx) as client:
-            return Result(target.keep(lambda: client.reprint_parcel(parcel, created_on=day, printing=printing)))
+            data, missing = target.keep(lambda: client.reprint_parcel(parcel, created_on=day, printing=printing), expected=Expected())
+        return Result(data, warnings=missing)
 
     run(ctx, work, as_json=as_json)
 

@@ -54,6 +54,7 @@ __all__ = [
     "LenientDecimal",
     "LenientMoment",
     "LenientText",
+    "LenientTexts",
     "Many",
     "RequestDate",
     "RequestModel",
@@ -510,6 +511,19 @@ def as_items(value: object) -> list[object]:
 
 
 Many = BeforeValidator(as_items)
+
+
+def _texts(value: object, info: ValidationInfo) -> list[str]:
+    """Return the entries that are texts or numbers; the others are left out, with one warning."""
+    items = [_as_text(item) for item in as_items(value)]
+    found = [item for item in items if isinstance(item, str)]
+    if len(found) < len(items):
+        _logger.warning("GLS sent %d entries that cannot be read; %s is without them", len(items) - len(found), info.field_name)
+    return found
+
+
+#: A list of texts in which an unreadable entry costs only itself.
+LenientTexts = Annotated[tuple[str, ...], BeforeValidator(_texts)]
 
 
 def as_fields(value: object) -> dict[str, object]:

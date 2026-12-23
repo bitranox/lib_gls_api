@@ -330,7 +330,7 @@ BROKEN = {
     "list": b"[1]",
     "field missing": b'{"CreatedShipment": {"ParcelData": [{"ParcelNumber": "1"}]}, "Shipments": 7}',
     "infinity": b'{"UpdatedWeight": 1e400, "CreatedShipment": {"ParcelData": [{"TrackID": 1e400}]}, "Shipments": 1e400}',
-    "bad label": b'{"CreatedShipment": {"ParcelData": [{"TrackID": "A"}], "PrintData": [{"Data": "!!"}]}, "Shipments": ["odd"]}',
+    "no parcel": b'{"CreatedShipment": {"ParcelData": [], "PrintData": []}, "Shipments": ["odd"]}',
     "deep": b'{"a":' * 5000,
 }
 
@@ -511,7 +511,7 @@ def test_a_refusal_of_a_read_keeps_its_class() -> None:
         refusal("INVALID_FIELD_VALUE", "Shipment.Consignee.Address.Name1", MARK, message=f"{MARK} is wrong"),
         refusal(None, status=500, message=MARK),
         Reply(body=json.dumps({"CreatedShipment": {"ParcelData": [{"TrackID": {MARK: MARK}}]}}).encode()),
-        Reply(body=json.dumps({"CreatedShipment": {"ParcelData": [{"TrackID": "A"}], "PrintData": [{"Data": f"!{MARK}"}]}}).encode()),
+        Reply(body=json.dumps({"CreatedShipment": {"PrintData": [{"Data": f"!{MARK}"}]}}).encode()),
         Reply(body=MARK.encode()),
     ],
     ids=["refused", "unknown", "track id", "label", "no json"],

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
-from typing import Annotated, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
 
-from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, computed_field, field_validator, model_validator
+from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, ValidationError, computed_field, field_validator, model_validator
 
 from ..domain.enums import LabelFormat
-from ._base import AnswerModel, Lenient, LenientDate, LenientText, Many, as_fields, as_items, decoded_bytes, known_or_text
+from ._base import AnswerModel, Lenient, LenientDate, LenientText, LenientTexts, Many, as_fields, as_items, decoded_bytes, known_or_text
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 __all__ = [
     "Barcodes",
@@ -25,7 +28,8 @@ __all__ = [
 
 _logger = logging.getLogger("lib_gls_api")
 
-_Texts = Annotated[tuple[str, ...], Many]
+_A = TypeVar("_A", bound=AnswerModel)
+
 _OptionalFlag = Annotated[bool | None, Lenient]
 
 
@@ -137,7 +141,9 @@ def _information(value: object) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     for item in as_items(value):
         if isinstance(item, (list, tuple)):  # from model_dump()
-            found.append(cast("tuple[str, str]", tuple(cast("list[str]", item))))
+            pair = cast("list[object]", item)
+            if len(pair) == 2 and all(isinstance(part, str) for part in pair):  # noqa: PLR2004 - a name and a value
+                found.append((str(pair[0]), str(pair[1])))
             continue
         fields = as_fields(item)
         if fields:
@@ -161,14 +167,18 @@ def _objects(value: object) -> list[object]:
     return [item for item in as_items(value) if item != {} and isinstance(item, (dict, AnswerModel))]
 
 
+def _number_as_text(value: object) -> object:
+    return str(value) if isinstance(value, int) and not isinstance(value, bool) else value
+
+
 class ParcelData(AnswerModel):
     """One created parcel: its TrackID, and everything a label of one's own needs."""
 
-    track_id: Annotated[str, Field(min_length=1)] = Field(validation_alias="TrackID")
+    track_id: Annotated[str, BeforeValidator(_number_as_text), Field(min_length=1)] = Field(validation_alias="TrackID")
     parcel_number: LenientText = Field(default=None, validation_alias="ParcelNumber")
     exchange_track_id: LenientText = Field(default=None, validation_alias="ExchangeParcelID")
     partner_parcel_number: LenientText = Field(default=None, validation_alias="PartnerParcelNumber")
-    references: _Texts = Field(default=(), validation_alias="ShipmentUnitReference")
+    references: LenientTexts = Field(default=(), validation_alias="ShipmentUnitReference")
     global_id: LenientText = Field(default=None, validation_alias="GlobalShipmentUnitId")
     barcodes: Barcodes = Field(default=Barcodes(), validation_alias="Barcodes")
     routing: RoutingInfo = Field(default=RoutingInfo(), validation_alias="RoutingInfo")
@@ -204,28 +214,51 @@ class ParcelData(AnswerModel):
         return tuple((self.handling_text or "").split())
 
 
-def _files(value: object) -> list[object]:
-    """Return the entries that hold a file; GLS may send one without."""
-    found: list[object] = []
-    for item in as_items(value):
-        fields = as_fields(item)  # empty for anything but an object, which the model then judges
-        if fields and not (fields.get("Data") or fields.get("data")):
-            _logger.warning("GLS sent a print file without data; it is left out")
+def _readable(kind: type[_A], entries: Sequence[object]) -> list[_A]:
+    """Return the entries that fit ``kind``."""
+    found: list[_A] = []
+    for entry in entries:
+        try:
+            found.append(kind.model_validate(entry))
+        except ValidationError:
             continue
-        found.append(item)
     return found
 
 
 class CreatedShipment(AnswerModel):
-    """What GLS created. The number of files says nothing about the number of parcels."""
+    """What GLS created: at least one parcel. The number of files says nothing about the number of parcels.
 
-    parcels: Annotated[tuple[ParcelData, ...], Many] = Field(default=(), validation_alias="ParcelData")
-    documents: Annotated[tuple[PrintedDocument, ...], BeforeValidator(_files)] = Field(default=(), validation_alias="PrintData")
-    references: _Texts = Field(default=(), validation_alias="ShipmentReference")
+    The parcels exist once GLS has answered, so an entry that cannot be read is left out and counted
+    in ``unreadable_parcels`` or ``unreadable_documents``. For a missing label, reprint the parcel.
+    """
+
+    parcels: Annotated[tuple[ParcelData, ...], Many, Field(min_length=1)] = Field(validation_alias="ParcelData")
+    documents: Annotated[tuple[PrintedDocument, ...], Many] = Field(default=(), validation_alias="PrintData")
+    unreadable_parcels: int = 0
+    unreadable_documents: int = 0
+    references: LenientTexts = Field(default=(), validation_alias="ShipmentReference")
     customer_id: LenientText = Field(default=None, validation_alias="CustomerID")
     pickup_location: LenientText = Field(default=None, validation_alias="PickupLocation")
-    gdpr_lines: _Texts = Field(default=(), validation_alias="GDPR")
+    gdpr_lines: LenientTexts = Field(default=(), validation_alias="GDPR")
     mnemonic: LenientText = Field(default=None, validation_alias="Nemonico")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _leave_out_what_is_unreadable(cls, value: object) -> object:
+        fields = dict(as_fields(value))
+        if not fields.keys() & {"ParcelData", "PrintData"}:
+            return value  # from model_dump()
+        parcels = as_items(fields.get("ParcelData"))
+        named = _readable(ParcelData, parcels)
+        if named:  # without a single one the model refuses the list, and names what is wrong with each
+            fields |= {"ParcelData": named, "unreadable_parcels": len(parcels) - len(named)}
+        sent = [item for item in as_items(fields.get("PrintData")) if item != {}]
+        files = [file for file in _readable(PrintedDocument, sent) if file.data]
+        fields |= {"PrintData": files, "unreadable_documents": len(sent) - len(files)}
+        for name, what in {"unreadable_parcels": "parcels without a TrackID", "unreadable_documents": "print files without data that can be read"}.items():
+            if fields.get(name):
+                _logger.warning("GLS sent %d %s; they are left out", fields[name], what)
+        return fields
 
     @property
     def track_ids(self) -> tuple[str, ...]:

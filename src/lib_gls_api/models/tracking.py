@@ -7,12 +7,10 @@ from typing import Annotated
 from pydantic import BeforeValidator, Field, model_validator
 
 from ..domain.enums import ParcelStatus
-from ._base import AnswerModel, Lenient, LenientDecimal, LenientMoment, LenientText, Many, as_fields, as_items, decoded_bytes, known_or_text
+from ._base import AnswerModel, Lenient, LenientDecimal, LenientMoment, LenientText, LenientTexts, Many, as_fields, as_items, decoded_bytes, known_or_text
 from .addresses import ConsigneePart, ConsigneeRecord, ShipperPart, ShipperRecord
 
 __all__ = ["ParcelDetails", "ProofOfDelivery", "TrackedParcel", "TrackedParcels", "TrackingEvent"]
-
-_Texts = Annotated[tuple[str, ...], Many]
 
 
 class TrackedParcel(AnswerModel):
@@ -21,8 +19,8 @@ class TrackedParcel(AnswerModel):
     track_id: LenientText = Field(default=None, validation_alias="TrackID")
     parcel_number: LenientText = Field(default=None, validation_alias="ParcelNumber")
     partner_parcel_number: LenientText = Field(default=None, validation_alias="PartnerParcelNumber")
-    shipment_references: _Texts = Field(default=(), validation_alias="ShipmentReference")
-    parcel_references: _Texts = Field(default=(), validation_alias="ShipmentUnitReference")
+    shipment_references: LenientTexts = Field(default=(), validation_alias="ShipmentReference")
+    parcel_references: LenientTexts = Field(default=(), validation_alias="ShipmentUnitReference")
     global_id: LenientText = Field(default=None, validation_alias="GlobalShipmentUnitId")
     created_at: LenientMoment = Field(default=None, validation_alias="InitialDate")
     status: Annotated[ParcelStatus | str | None, BeforeValidator(known_or_text(ParcelStatus)), Lenient] = Field(default=None, validation_alias="Status")
@@ -56,8 +54,8 @@ class ParcelDetails(AnswerModel):
     """One parcel with its history, in the order GLS sent it."""
 
     track_id: LenientText = Field(default=None, validation_alias="TrackID")
-    shipment_references: _Texts = Field(default=(), validation_alias="ShipmentReference")
-    parcel_references: _Texts = Field(default=(), validation_alias="ShipmentUnitReference")
+    shipment_references: LenientTexts = Field(default=(), validation_alias="ShipmentReference")
+    parcel_references: LenientTexts = Field(default=(), validation_alias="ShipmentUnitReference")
     global_id: LenientText = Field(default=None, validation_alias="GlobalShipmentUnitId")
     weight: LenientDecimal = Field(default=None, validation_alias="Weight")
     product: LenientText = Field(default=None, validation_alias="Product")

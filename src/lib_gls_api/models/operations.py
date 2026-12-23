@@ -14,6 +14,7 @@ from ._base import (
     LenientDate,
     LenientDecimal,
     LenientText,
+    LenientTexts,
     Many,
     RequestModel,
     Text12,
@@ -79,7 +80,7 @@ class ValidationIssue(AnswerModel):
 
     rule: LenientText = Field(default=None, validation_alias="Rule")
     location: LenientText = Field(default=None, validation_alias="Location")
-    parameters: Annotated[tuple[str, ...], Many] = Field(default=(), validation_alias="Parameters")
+    parameters: LenientTexts = Field(default=(), validation_alias="Parameters")
 
 
 def _issues(value: object) -> list[object]:
@@ -130,7 +131,7 @@ class ClosedParcel(AnswerModel):
     track_id: LenientText = Field(default=None, validation_alias="TrackID")
     parcel_number: LenientText = Field(default=None, validation_alias="ParcelNumber")
     weight: LenientDecimal = Field(default=None, validation_alias="Weight")
-    references: Annotated[tuple[str, ...], Many] = Field(default=(), validation_alias="ShipmentUnitReference")
+    references: LenientTexts = Field(default=(), validation_alias="ShipmentUnitReference")
     global_id: LenientText = Field(default=None, validation_alias="GlobalShipmentUnitId")
 
 

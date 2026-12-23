@@ -75,4 +75,10 @@ replaces a file unless `overwrite=True`. To print labels of your own, each
 `routing` (tour, sorting flag, location codes) and the express data. GLS has no Datamax DPL
 format; print the PNG there, or draw the label from this data.
 
+A created shipment always names at least one parcel. An entry of GLS's answer that cannot be read
+is left out, so it does not cost you the rest: `created.unreadable_documents` counts the files,
+`created.unreadable_parcels` the parcels. For a file that is missing, `reprint_parcel` makes a new
+label. Compare `len(created.parcels)` with the parcels you asked for; `ship` on the command line
+does, and warns on stderr.
+
 `custom_content=CustomContent(...)` adds a logo or your own barcode to GLS's label.

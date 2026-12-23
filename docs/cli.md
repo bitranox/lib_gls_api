@@ -51,4 +51,6 @@ With `--json` one ASCII JSON object is printed:
 
 `error` can also hold `operation`, `status`, `code` and `field`. Read `error.outcome` before
 repeating a command that changes something: see [errors.md](errors.md). Label bytes are never in
-the output; `data.files` names the saved files.
+the output; `data.files` names the saved files. When GLS sent fewer parcels or labels than asked for,
+`ship` and `reprint` still end with `0`, because the parcels exist, and warn on stderr;
+`data.unreadable_documents` and `data.unreadable_parcels` count what could not be read.
