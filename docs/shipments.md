@@ -36,9 +36,21 @@ to = Address(name1="Erika Example", street="Sample Street", zip_code="1010", cit
 
 in_a_shop = shop_delivery_shipment(to, shop_id="040-1", weights=["2"], reference="ORDER-2")
 a_return = shop_return_shipment(to, reference="RETURN-1", weight="2")
-collected = pickup_shipment(to, pickup_date=date(2027, 1, 5), weights=["2"], reference="PICKUP-1")
+warehouse = Address(
+    name1="Example Warehouse",
+    street="Depot Street",
+    zip_code="4020",
+    city="Linz",
+    country_code="AT",
+    contact_person="Erika Example",
+    phone="+43 1 000",
+)
+collected = pickup_shipment(warehouse, pickup_date=date(2027, 1, 5), weights=["2"], reference="PICKUP-1")
 cash = CashService(amount="49.90", currency="EUR", reason="Order 3")
 ```
+
+The address `pickup_shipment` collects at needs `contact_person` and `phone`; without them
+`create_shipment` and `validate_shipment` refuse the shipment before anything is sent.
 
 Services of the whole shipment go in `services=`, services of each parcel (cash on delivery,
 liability, hazardous goods, limited quantities, ex works) in `parcel_services=`. For everything

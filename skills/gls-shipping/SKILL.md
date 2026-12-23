@@ -141,7 +141,8 @@ to_a_shop = shop_delivery_shipment(to, shop_id="040-1", weights=["2"], reference
   One with a class of its own is refused there.
 - `allowed_services(Place(country_code="AT", zip_code="1010"), Place(country_code="DE", zip_code="80331"))` lists
   what a route offers; the contract decides what you may book.
-- Also: `shop_return_shipment`, `pickup_shipment` (GLS collects elsewhere), and `Shipment(...)` for everything else.
+- Also: `shop_return_shipment`, `pickup_shipment` (GLS collects elsewhere; that address needs `contact_person` and
+  `phone`), and `Shipment(...)` for everything else.
 
 ## When a call fails
 
