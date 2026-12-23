@@ -40,8 +40,8 @@ __all__ = [
     "SendState",
     "ServerError",
     "ThrottledError",
+    "UnexpectedResponseError",
     "UnknownPathError",
-    "UnreadableAnswerError",
     "WrongParcelStatusError",
     "joined_problems",
     "problem_line",
@@ -383,7 +383,7 @@ class NetworkError(GlsError, ConnectionError):
         self.operation = operation
 
 
-class UnreadableAnswerError(GlsError):
+class UnexpectedResponseError(GlsError):
     """GLS answered with success, but the answer does not fit.
 
     Attributes:
@@ -403,7 +403,7 @@ class UnreadableAnswerError(GlsError):
         self.problems = tuple(problems)
 
 
-class CompletedButUnreadableError(UnreadableAnswerError):
+class CompletedButUnreadableError(UnexpectedResponseError):
     """GLS carried the write out, but its answer cannot be read. Do not repeat the write.
 
     Attributes:

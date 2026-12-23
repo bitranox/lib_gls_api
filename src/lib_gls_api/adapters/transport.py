@@ -39,7 +39,7 @@ from ..domain.errors import (
     SendState,
     ServerError,
     ThrottledError,
-    UnreadableAnswerError,
+    UnexpectedResponseError,
 )
 from ..domain.refusals import refusal_error
 from ..domain.text import loggable
@@ -329,7 +329,7 @@ def _read_failed(request: OperationRequest, failure: ExchangeFailedError) -> _Fa
     if failure.kind in (FailureKind.CONNECTION, FailureKind.UNSENDABLE):
         return _Failed(NetworkError(name, reason=failure.reason), again=failure.kind is FailureKind.CONNECTION)
     if failure.kind is FailureKind.OVERSIZED:
-        return _Failed(UnreadableAnswerError(name, problems=[_whole_answer(failure)]))
+        return _Failed(UnexpectedResponseError(name, problems=[_whole_answer(failure)]))
     # The caller has waited the full time already.
     return _Failed(RequestTimeoutError(name, seconds=failure.seconds))
 

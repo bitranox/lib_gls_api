@@ -57,7 +57,7 @@ from lib_gls_api.domain.errors import (
     RequestTimeoutError,
     ServerError,
     ThrottledError,
-    UnreadableAnswerError,
+    UnexpectedResponseError,
 )
 
 if TYPE_CHECKING:
@@ -342,7 +342,7 @@ def test_a_read_is_repeated_after_a_passing_failure(spec: OperationSpec, behavio
         (refusal("INVALID_SHIPMENT_ID", status=500), NotFoundError, 1),
         (Silent(), RequestTimeoutError, 1),
         (Trickle(), RequestTimeoutError, 1),
-        (Reply(body=b"x" * 5000), UnreadableAnswerError, 1),
+        (Reply(body=b"x" * 5000), UnexpectedResponseError, 1),
     ],
     ids=["hangup", "503", "429", "490", "401", "400", "500-code", "silent", "trickle", "oversized"],
 )
@@ -476,7 +476,7 @@ def test_a_download_has_its_own_limits() -> None:
         transport = _transport(server, http=http)
         with transport.download(_request(OPEN_PARCEL_SHOPS)) as pieces:
             assert sum(map(len, pieces)) == 2048
-        with pytest.raises(UnreadableAnswerError), transport.download(_request(OPEN_PARCEL_SHOPS)):
+        with pytest.raises(UnexpectedResponseError), transport.download(_request(OPEN_PARCEL_SHOPS)):
             pass
 
 

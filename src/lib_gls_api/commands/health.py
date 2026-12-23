@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from ..application.operations import HttpMethod, OperationRequest, OperationSpec
 from ..client import GlsClient
 from ..composition import create_transport
-from ..domain.errors import ApiError, AuthenticationError, GlsError, PermissionDeniedError, UnknownPathError, UnreadableAnswerError
+from ..domain.errors import ApiError, AuthenticationError, GlsError, PermissionDeniedError, UnexpectedResponseError, UnknownPathError
 
 if TYPE_CHECKING:
     from ..adapters.transport import ShipItTransport
@@ -56,7 +56,7 @@ def check_health(settings: GlsSettings) -> HealthReport:
         tomorrow = datetime.now(tz=UTC).astimezone().date() + timedelta(days=1)
         try:
             client.find_parcels(date_from=tomorrow, date_to=tomorrow)
-        except UnreadableAnswerError:
+        except UnexpectedResponseError:
             report.warnings.append("GLS answered, but the answer cannot be read")
         except ApiError as error:
             if error.code is None or isinstance(error, (AuthenticationError, PermissionDeniedError)):

@@ -22,7 +22,7 @@ from lib_gls_api.domain.errors import (
     Refusal,
     RequestTimeoutError,
     RequestValueError,
-    UnreadableAnswerError,
+    UnexpectedResponseError,
 )
 from lib_gls_api.domain.refusals import CODE_ERRORS, refusal_error
 from lib_gls_api.domain.text import FORBIDDEN_CHARACTERS, clean_text, first_forbidden
@@ -96,7 +96,7 @@ ERRORS: list[GlsError] = [
     EndOfDayIncompleteError("end_of_day", refusal=REFUSED, track_ids=["ABCD1234"]),
     RequestTimeoutError("track", seconds=60.0),
     NetworkError("track", reason="ConnectError"),
-    UnreadableAnswerError("track", problems=[PROBLEM]),
+    UnexpectedResponseError("track", problems=[PROBLEM]),
     CompletedButUnreadableError("ship", problems=[PROBLEM], references=["R1"], body=PRIVATE.encode()),
     OutcomeUnknownError("ship", references=["R1"], reason="HTTP 500", refusal=REFUSED, hint="A hint."),
 ]

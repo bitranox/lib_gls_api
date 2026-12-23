@@ -19,7 +19,7 @@ from .application import operations as api
 from .application.handover import SendRecord
 from .builders import parcel_shipment
 from .cancellation import FailedCancellation, ShipmentCancellation, cancel_each
-from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestValueError, UnreadableAnswerError
+from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestValueError, UnexpectedResponseError
 from .domain.text import loggable
 from .models._base import (
     AnswerFormatError,
@@ -329,7 +329,7 @@ class GlsClient:
         except AnswerFormatError as error:
             problems = error.problems
         # Raised outside the handler: the cause would keep the values of the answer.
-        raise UnreadableAnswerError(request.spec.name, problems=problems)
+        raise UnexpectedResponseError(request.spec.name, problems=problems)
 
     def _write(
         self, request: api.OperationRequest, read: Callable[[bytes], _T], *, track_ids: Callable[[_T], Sequence[str]], record: SendRecord | None = None

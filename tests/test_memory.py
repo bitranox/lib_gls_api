@@ -14,7 +14,7 @@ from fake_gls import answer, make_settings, running_server
 from pydantic import BeforeValidator, FailFast
 from test_client import CALLS
 
-from lib_gls_api import CompletedButUnreadableError, Outcome, UnreadableAnswerError, create_client
+from lib_gls_api import CompletedButUnreadableError, Outcome, UnexpectedResponseError, create_client
 from lib_gls_api.models import _base, created, operations, parcelshops, pickups, tracking
 from lib_gls_api.models._base import AnswerFormatError, AnswerModel, read_answer
 from lib_gls_api.models.created import CreatedShipment
@@ -162,7 +162,7 @@ def test_a_write_whose_answer_does_not_fit_into_memory_was_carried_out() -> None
 
 def test_a_read_says_so_too() -> None:
     rows: list[dict[str, str]] = [{}] * 20_000
-    with running_server([answer({"UnitItems": rows})]) as server, create_client(make_settings(server)) as gls, pytest.raises(UnreadableAnswerError):
+    with running_server([answer({"UnitItems": rows})]) as server, create_client(make_settings(server)) as gls, pytest.raises(UnexpectedResponseError):
         CALLS["find_parcels"][0](gls)
 
 

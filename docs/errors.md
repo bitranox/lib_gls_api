@@ -60,7 +60,7 @@ from the builders. A model you build yourself, such as `Address(...)`, raises py
 | `NetworkError`, `RequestTimeoutError`                             | no connection (also: client closed) or no answer in time; on a write only when nothing was sent |
 | `OutcomeUnknownError`                                             | a write without a usable answer; see `references`                                               |
 | `CompletedButUnreadableError`                                     | a write GLS carried out, with an unreadable answer                                              |
-| `UnreadableAnswerError`                                           | an answer the library cannot read                                                               |
+| `UnexpectedResponseError`                                         | an answer the library cannot read                                                               |
 | `EndOfDayIncompleteError`                                         | some parcels were not closed; `track_ids`                                                       |
 
 Messages hold no secrets, names or addresses. `ApiError.gls_message` holds GLS's own text, which

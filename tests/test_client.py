@@ -51,7 +51,7 @@ from lib_gls_api import (
     Shipper,
     ShopDeliveryService,
     ShopReturnService,
-    UnreadableAnswerError,
+    UnexpectedResponseError,
     create_client,
     create_transport,
     parcel_shipment,
@@ -353,10 +353,10 @@ def test_a_write_with_an_unreadable_answer_was_carried_out(name: str, body: byte
 
 @pytest.mark.parametrize("name", [name for name in READS if name != "open_parcel_shops"])
 def test_a_read_with_an_unreadable_answer_says_so(name: str) -> None:
-    with running_server([Reply(body=b"[1]")]) as server, pytest.raises(UnreadableAnswerError) as caught:
+    with running_server([Reply(body=b"[1]")]) as server, pytest.raises(UnexpectedResponseError) as caught:
         CALLS[name][0](_client(server))
 
-    assert type(caught.value) is UnreadableAnswerError
+    assert type(caught.value) is UnexpectedResponseError
     assert (caught.value.operation, caught.value.outcome) == (name, None)
 
 
@@ -556,11 +556,11 @@ def test_a_country_without_shops() -> None:
 def test_a_list_that_breaks_raises_after_the_shops_before(body: bytes, field: str) -> None:
     seen: list[str] = []
     with running_server([Reply(body=body)]) as server, _client(server).open_parcel_shops("AT") as shops:
-        with pytest.raises(UnreadableAnswerError) as caught:
+        with pytest.raises(UnexpectedResponseError) as caught:
             for shop in shops:
                 seen.append(shop.shop_id)  # noqa: PERF401 - a comprehension would lose the shops when it raises
         # Reading on must not look like the end of a complete list.
-        with pytest.raises(UnreadableAnswerError):
+        with pytest.raises(UnexpectedResponseError):
             next(shops)
 
     assert len(seen) == 2
@@ -572,7 +572,7 @@ def test_one_shop_has_a_size_limit() -> None:
     body = json.dumps({"ParcelShop": [{"ParcelShopID": "1", "More": "x" * 2000}]}).encode()
     with running_server([Reply(body=body)]) as server:
         client = server.owns(create_client(make_settings(server, http={"max_shop_bytes": 1024})))
-        with client.open_parcel_shops("AT") as shops, pytest.raises(UnreadableAnswerError, match="larger than 1024 bytes"):
+        with client.open_parcel_shops("AT") as shops, pytest.raises(UnexpectedResponseError, match="larger than 1024 bytes"):
             next(shops)
 
 

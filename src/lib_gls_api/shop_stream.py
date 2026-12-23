@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .domain.errors import UnreadableAnswerError
+from .domain.errors import UnexpectedResponseError
 from .models._base import AnswerFormatError, Unread, parse_answer, read_value
 from .models._rows import read_rows
 from .models.parcelshops import ParcelShop
@@ -44,7 +44,7 @@ class ParcelShopStream:
         self._max_shop_bytes = max_shop_bytes
         self._download: AbstractContextManager[Iterable[bytes]] | None = None
         self._shops: Iterator[ParcelShop] | None = None
-        self._failure: UnreadableAnswerError | None = None
+        self._failure: UnexpectedResponseError | None = None
         self._unread = Unread()
 
     def __enter__(self) -> Self:
@@ -78,7 +78,7 @@ class ParcelShopStream:
 
         Raises:
             RuntimeError: The stream is used outside its ``with`` block.
-            UnreadableAnswerError: The list is broken here.
+            UnexpectedResponseError: The list is broken here.
         """
         if self._shops is None:
             raise RuntimeError("read the parcel shops inside the with block of the stream")
@@ -86,7 +86,7 @@ class ParcelShopStream:
             raise self._failure
         try:
             return next(self._shops)
-        except UnreadableAnswerError as error:
+        except UnexpectedResponseError as error:
             self._failure = error
             raise
 
@@ -97,7 +97,7 @@ class ParcelShopStream:
             return
         except AnswerFormatError as error:
             problems = error.problems
-        raise UnreadableAnswerError(self._request.spec.name, problems=problems)
+        raise UnexpectedResponseError(self._request.spec.name, problems=problems)
 
 
 def _shop(row: bytes, index: int, *, unread: Unread) -> ParcelShop:

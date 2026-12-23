@@ -51,8 +51,8 @@ from .domain.errors import (
     RequestValueError,
     ServerError,
     ThrottledError,
+    UnexpectedResponseError,
     UnknownPathError,
-    UnreadableAnswerError,
     WrongParcelStatusError,
 )
 from .domain.text import clean_text
@@ -199,8 +199,8 @@ __all__ = [
     "TokenAuthStyle",
     "TrackedParcel",
     "TrackingEvent",
+    "UnexpectedResponseError",
     "UnknownPathError",
-    "UnreadableAnswerError",
     "ValidationIssue",
     "ValidationReport",
     "ValidationRule",

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 from fake_gls import answer, make_settings, running_server
 
-from lib_gls_api import CreatedShipment, UnreadableAnswerError, create_client
+from lib_gls_api import CreatedShipment, UnexpectedResponseError, create_client
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
 from lib_gls_api.models._base import read_answer
@@ -136,7 +136,7 @@ def test_an_answer_that_is_no_shop_list_is_not_a_country_without_shops(body: obj
         running_server([answer(body)]) as server,
         create_client(make_settings(server)) as gls,
         gls.open_parcel_shops("AT") as found,
-        pytest.raises(UnreadableAnswerError) as caught,
+        pytest.raises(UnexpectedResponseError) as caught,
     ):
         list(found)
 
@@ -151,5 +151,5 @@ def test_the_command_keeps_the_previous_file_when_the_answer_is_no_shop_list(tmp
         code = main(["parcelshops", "country", "AT", "--out", str(kept), "--overwrite", "--json"], environment=CliEnvironment(load=lambda _profile: found))
 
     assert code == 2
-    assert json.loads(capsys.readouterr().out)["error"]["type"] == "UnreadableAnswerError"
+    assert json.loads(capsys.readouterr().out)["error"]["type"] == "UnexpectedResponseError"
     assert kept.read_text(encoding="utf-8") == "previous\n"
