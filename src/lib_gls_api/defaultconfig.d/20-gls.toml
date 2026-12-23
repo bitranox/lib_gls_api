@@ -1,0 +1,97 @@
+# ==============================================================================
+# GLS ShipIT REST API
+# ==============================================================================
+#
+# Each key can be set in a later layer: in config.toml under the section shown here, in .env as
+# GLS__<KEY> (GLS__HTTP__<KEY> for a subsection), in the environment as
+# LIB_GLS_API___GLS__<KEY>. An empty string means "not set".
+#
+# base_url and token_url decide where your credentials are sent, and .env is searched upward from
+# the working directory. A service should set both in its environment, which outranks .env.
+
+[gls]
+# Scheme and host GLS gave you with the credentials: https://host or https://host:port. Plain
+# http is accepted only for a server on this machine. Required.
+base_url = ""
+
+# The path before every operation, starting with "/". A single "/" means none. GLS names it with
+# the address; /backend/rs is common. Required.
+path_prefix = ""
+
+# "basic" (user name and password: GLS web backends and local installations) or "oauth2" (client
+# credentials: ShipIT Farm). Required.
+auth = ""
+
+# For auth = "basic". Set exactly one of password and password_file; the file holds the password
+# and nothing else, and its path is absolute.
+username = ""
+password = ""
+password_file = ""
+
+# For auth = "oauth2". Set exactly one of client_secret and client_secret_file.
+client_id = ""
+client_secret = ""
+client_secret_file = ""
+
+# For auth = "oauth2": the full address of the token service.
+token_url = ""
+
+# How the client identifies itself there: "basic" (HTTP header) or "post" (form fields).
+token_auth = "basic"
+
+# The scope of the token request; sent only when set.
+scope = ""
+
+# How long a token is used when the answer names no lifetime, and how long before its end it is
+# replaced (after half its life when that is shorter). Seconds.
+token_lifetime = 300
+refresh_margin = 60
+
+# The contact ID GLS assigned to you as a shipper. Creating and validating a shipment and ordering
+# a pickup need it, unless the call names another. At most 20 characters.
+contact_id = ""
+
+# The name of the sending software, which GLS wants with every shipment. 1 to 40 characters.
+middleware = "lib_gls_api"
+
+# The person or workstation that creates parcels; used for a shipment that names none.
+identifier = ""
+
+# The name of the person or system behind the requests. GLS logs it when personal data is created
+# or changed. Printable ASCII, at most 100 characters; sent only when set.
+requester = ""
+
+# Absolute path of a PEM file with a private certificate authority, for a local installation.
+ca_file = ""
+
+# Path of the version page the health command shows, for example /backend/backendinfo/name.
+info_path = ""
+
+[gls.labels]
+# The label format and template of a call that names none. Formats: PDF, PNG, PNG_200, ZEBRA, QR.
+# Templates: NONE, or ZPL_200 and ZPL_300 for ZEBRA.
+format = "PDF"
+template = "NONE"
+
+[gls.http]
+# Limits in seconds: opening a connection, one attempt, one token request, one attempt to download
+# the shop list of a country, and one whole call with its waits and retries.
+connect_timeout = 10
+request_timeout = 60
+token_timeout = 15
+shop_list_timeout = 300
+call_timeout = 600
+
+# Retries after the first attempt (0 to 20). A request that may have created or changed something
+# at GLS is never sent again, whatever this says.
+max_retries = 4
+
+# The waits between attempts: they start near backoff_base seconds, double, and stay below
+# backoff_cap. A longer Retry-After from GLS is cut to backoff_cap.
+backoff_base = 1
+backoff_cap = 30
+
+# Size limits in bytes: a normal answer, the shop list of a country, one shop in that list.
+max_answer_bytes = 67108864
+max_shop_list_bytes = 268435456
+max_shop_bytes = 1048576

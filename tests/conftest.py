@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from typing import TYPE_CHECKING
@@ -9,8 +10,11 @@ from typing import TYPE_CHECKING
 import pytest
 from click.testing import CliRunner
 
+from lib_gls_api.config import get_config
+
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
 
 ANSI_ESCAPE_PATTERN = re.compile(r"\x1B\[[0-?]*[ -/]*[@-~]")
 
@@ -18,7 +22,6 @@ ANSI_ESCAPE_PATTERN = re.compile(r"\x1B\[[0-?]*[ -/]*[@-~]")
 #: silences pytest's unknown-marker warning; without this table a marked test runs everywhere.
 _PLATFORM_MARKERS: dict[str, Callable[[str], bool]] = {
     "os_windows": lambda platform: platform == "win32",
-    "os_macos": lambda platform: platform == "darwin",
     "os_linux": lambda platform: platform.startswith("linux"),
     "os_posix": lambda platform: platform != "win32",
 }
@@ -57,3 +60,39 @@ def cli_runner() -> CliRunner:
 def strip_ansi() -> Callable[[str], str]:
     """Return a helper that strips ANSI escape sequences from a string."""
     return _remove_ansi_codes
+
+
+#: Every variable that names a place lib_layered_config reads a layer from.
+_CONFIG_ROOTS = (
+    "HOME",
+    "USERPROFILE",
+    "XDG_CONFIG_HOME",
+    "XDG_CONFIG_DIRS",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "ProgramData",
+    "LIB_LAYERED_CONFIG_ETC",
+    "LIB_LAYERED_CONFIG_PROGRAMDATA",
+    "LIB_LAYERED_CONFIG_MAC_APP_ROOT",
+)
+
+
+@pytest.fixture(autouse=True)
+def isolated_configuration(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Keep the machine's own configuration out: every layer root, the ``.env`` search and ``GLS`` variables.
+
+    Integration tests are the exception: they read the real configuration.
+    """
+    root = tmp_path_factory.mktemp("config")
+    for name in _CONFIG_ROOTS:
+        place = root / name.lower()
+        place.mkdir()
+        monkeypatch.setenv(name, str(place))
+    for name in [name for name in os.environ if name.upper().startswith("LIB_GLS_API___")]:
+        monkeypatch.delenv(name)
+    work = root / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    get_config.cache_clear()
+    yield work
+    get_config.cache_clear()

@@ -1,0 +1,5 @@
+# Bundled defaults of lib_gls_api.
+#
+# The settings live in defaultconfig.d/, read after this file. Override any key in a later layer:
+# an app, host or user config.toml, a .env file (GLS__CONTACT_ID=...) or the environment
+# (LIB_GLS_API___GLS__CONTACT_ID=...). docs/configuration.md says where each file goes.
