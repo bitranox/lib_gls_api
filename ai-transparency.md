@@ -12,6 +12,9 @@ ShipIT API offers, including the data for label printing, to be built without st
 approval of each design choice. The AI read GLS's documentation, made the design choices,
 wrote the code, the tests and these pages.
 
+We have read and tested everything published here, and the owner has read the code. The next
+section says what those tests cover and what they do not.
+
 ## What has been checked, and what has not
 
 `make test` runs Ruff, Pyright in strict mode, the import-linter layer contracts, Bandit,
