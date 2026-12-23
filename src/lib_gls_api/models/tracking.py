@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import BeforeValidator, Field, model_validator
 
@@ -41,6 +41,8 @@ class TrackedParcel(AnswerModel):
 
 class TrackedParcels(AnswerModel):
     """The answer of a parcel search."""
+
+    list_key: ClassVar[str | None] = "UnitItems"
 
     parcels: Annotated[Several[TrackedParcel], Many] = Field(default=(), validation_alias="UnitItems")
 

@@ -89,7 +89,8 @@ SENT: list[tuple[tuple[str, ...], dict[str, Any]]] = [
 def _reply(request: Recorded) -> Reply:
     if "/shipments/reprintparcel" in request.path or request.path.endswith("/shipments"):
         return answer(CREATED)
-    return answer({"UnitDetail": {"TrackID": "ABCD1234"}, "EstimatedPickUpDate": "2027-01-05"})
+    lists: dict[str, object] = {"UnitItems": [], "ParcelShop": [], "Shipments": [], "AllowedServices": []}
+    return answer({"UnitDetail": {"TrackID": "ABCD1234"}, "EstimatedPickUpDate": "2027-01-05", **lists})
 
 
 def _run(server: FakeServer, *argv: str) -> int:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, ClassVar
 from uuid import UUID
 
 from pydantic import AliasPath, BeforeValidator, Field, model_validator
@@ -111,6 +111,8 @@ class Cancellation(AnswerModel):
 class AllowedServices(AnswerModel):
     """The products and services a route could have; GLS does not check that the route exists."""
 
+    list_key: ClassVar[str | None] = "AllowedServices"
+
     products: Several[Annotated[Product | str, BeforeValidator(known_or_text(Product))]] = ()
     services: Several[Annotated[ServiceName | str, BeforeValidator(known_or_text(ServiceName))]] = ()
 
@@ -149,6 +151,8 @@ class ClosedShipment(AnswerModel):
 
 class EndOfDayReport(AnswerModel):
     """The shipments the end of day closed."""
+
+    list_key: ClassVar[str | None] = "Shipments"
 
     shipments: Annotated[Several[ClosedShipment], Many] = Field(default=(), validation_alias="Shipments")
 

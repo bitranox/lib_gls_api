@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from fake_gls import answer, make_settings, running_server
 
-from lib_gls_api import CreatedShipment, UnexpectedResponseError, create_client
+from lib_gls_api import CreatedShipment, Outcome, UnexpectedResponseError, create_client
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-from lib_gls_api.models._base import read_answer
+from lib_gls_api.models._base import AnswerFormatError, read_answer
 from lib_gls_api.models.operations import AllowedServices, Cancellation, EndOfDayReport, ValidationReport, WeightUpdate
 from lib_gls_api.models.parcelshops import ParcelShop, ParcelShops
 from lib_gls_api.models.pickups import PickupConfirmation
@@ -141,6 +142,42 @@ def test_an_answer_that_is_no_shop_list_is_not_a_country_without_shops(body: obj
         list(found)
 
     assert [problem.field for problem in caught.value.problems] == ["ParcelShop"]
+
+
+def test_a_null_in_the_shop_list_of_a_country_is_no_shop() -> None:
+    body = {"ParcelShop": [None, SHOP, None]}
+    with running_server([answer(body)]) as server, create_client(make_settings(server)) as gls, gls.open_parcel_shops("AT") as found:
+        assert [shop.shop_id for shop in found] == ["S1"]
+
+
+LISTS: dict[str, tuple[type[AnswerModel], str]] = {
+    "shops": (ParcelShops, "ParcelShop"),
+    "parcels": (TrackedParcels, "UnitItems"),
+    "closed shipments": (EndOfDayReport, "Shipments"),
+    "services": (AllowedServices, "AllowedServices"),
+}
+
+
+@pytest.mark.parametrize(("kind", "key"), LISTS.values(), ids=LISTS)
+def test_an_answer_with_other_content_but_no_list_cannot_be_read(kind: type[AnswerModel], key: str) -> None:
+    with pytest.raises(AnswerFormatError) as caught:
+        read_answer(kind, b'{"error": "boom"}')
+
+    assert [(problem.field, problem.message) for problem in caught.value.problems] == [(key, "is missing")]
+
+
+@pytest.mark.parametrize(("kind", "key"), LISTS.values(), ids=LISTS)
+def test_an_empty_answer_and_an_empty_list_mean_nothing_found(kind: type[AnswerModel], key: str) -> None:
+    bodies: tuple[dict[str, object], ...] = ({}, {key: []}, {key.upper(): None})
+    for body in bodies:
+        assert read_answer(kind, json.dumps(body).encode()) == kind()
+
+
+def test_an_end_of_day_whose_answer_names_no_shipments_was_carried_out() -> None:
+    with running_server([answer({"error": "boom"})]) as server, create_client(make_settings(server)) as gls, pytest.raises(UnexpectedResponseError) as caught:
+        gls.end_of_day(date(2027, 1, 4))
+
+    assert caught.value.outcome == Outcome.COMPLETED
 
 
 def test_the_command_keeps_the_previous_file_when_the_answer_is_no_shop_list(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -19,7 +19,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from functools import cache
-from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, TypeVar, cast
 from uuid import UUID
 
 import pydantic_core
@@ -101,6 +101,7 @@ __all__ = [
 _logger = logging.getLogger("lib_gls_api")
 
 _M = TypeVar("_M", bound=BaseModel)
+_A = TypeVar("_A", bound="AnswerModel")
 _E = TypeVar("_E", bound=StrEnum)
 _T = TypeVar("_T")
 
@@ -496,6 +497,10 @@ class AnswerModel(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True, validate_by_name=True, validate_by_alias=True)
 
+    #: The list the whole answer consists of. GLS may leave it out when it is empty, but an answer that holds
+    #: something else instead is an error page or another format, and must not read as "nothing found".
+    list_key: ClassVar[str | None] = None
+
     @model_validator(mode="before")
     @classmethod
     def _keys_in_any_case(cls, value: object) -> object:
@@ -767,7 +772,7 @@ def _read_repaired(body: bytes) -> object:
     return read_json(_SURROGATE.sub(lambda found: "\\ufffd" if found[1] else found[0], text).encode("utf-8"))
 
 
-def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
+def read_answer(kind: type[_A], body: bytes, *, key: str | None = None) -> _A:
     """Return the body of an answer as a model.
 
     Args:
@@ -779,11 +784,14 @@ def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
         The model.
 
     Raises:
-        AnswerFormatError: The body is no JSON, no object, or does not fit the model.
+        AnswerFormatError: The body is no JSON, no object, or does not fit the model; or it holds something,
+            but not the list the model is about.
     """
     value = parse_answer(body)
     if not isinstance(value, dict):
         raise AnswerFormatError([FieldProblem(field="<answer>", message="is not a JSON object")])
+    if value and kind.list_key is not None and kind.list_key not in as_fields(cast("object", value), kind.list_key):
+        raise AnswerFormatError([FieldProblem(field=kind.list_key, message="is missing")])
     if key is None:
         return read_value(kind, cast("object", value))
     inner = as_fields(cast("object", value), key).get(key)

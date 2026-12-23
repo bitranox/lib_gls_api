@@ -94,6 +94,8 @@ class ParcelShopStream:
     def _read(self, pieces: Iterable[bytes]) -> Iterator[ParcelShop]:
         try:
             for index, row in enumerate(read_rows(pieces, key=_LIST, max_row_bytes=self._max_shop_bytes)):
+                if row.strip() == b"null":
+                    continue  # as in every other list of an answer
                 yield _shop(row, index, unread=self._unread)
             return
         except AnswerFormatError as error:

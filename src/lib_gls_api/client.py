@@ -13,7 +13,7 @@ from datetime import date  # noqa: TC003 - part of the public signatures
 from decimal import Decimal  # noqa: TC003 - part of the public signatures
 from typing import TYPE_CHECKING, TypeVar
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import TypeAdapter
 
 from .application import operations as api
 from .application.handover import SendRecord
@@ -23,6 +23,7 @@ from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestVal
 from .domain.text import loggable, printable
 from .models._base import (
     AnswerFormatError,
+    AnswerModel,
     CountryCode,
     RequestDate,
     Text20,
@@ -64,7 +65,7 @@ __all__ = ["ClientDefaults", "GlsClient", "ParcelShopStream"]
 _logger = logging.getLogger("lib_gls_api")
 
 _T = TypeVar("_T")
-_M = TypeVar("_M", bound=BaseModel)
+_M = TypeVar("_M", bound=AnswerModel)
 
 _DAY: TypeAdapter[date] = TypeAdapter(RequestDate)
 _WEIGHT: TypeAdapter[Decimal] = TypeAdapter(Weight)

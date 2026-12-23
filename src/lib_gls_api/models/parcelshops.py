@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import time
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from pydantic import AliasPath, BeforeValidator, Field, ValidationInfo, field_validator
 
@@ -171,5 +171,7 @@ class ParcelShop(AnswerModel):
 
 class ParcelShops(AnswerModel):
     """The answer of a search."""
+
+    list_key: ClassVar[str | None] = "ParcelShop"
 
     shops: Annotated[Several[ParcelShop], Many] = Field(default=(), validation_alias="ParcelShop")
