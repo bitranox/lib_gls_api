@@ -1,0 +1,11 @@
+{
+  "name": "lib-gls-api",
+  "description": "Send, label, cancel and track GLS parcels, find parcel shops and order pickups through the GLS ShipIT REST API, from Python or the shell. Ships the gls-shipping skill: install, configure, create shipments safely, label formats and label data, errors and unknown outcomes, the command line.",
+  "version": "0.1.0",
+  "author": {
+    "name": "bitranox"
+  },
+  "homepage": "https://github.com/bitranox/lib_gls_api",
+  "repository": "https://github.com/bitranox/lib_gls_api",
+  "license": "MIT"
+}

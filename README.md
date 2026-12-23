@@ -77,6 +77,16 @@ that GLS finds no such parcel does not prove that there is none.
 Use a test system while you try things out: `create_shipment` and `ship` make real parcels on a
 production system.
 
+## Claude Code skill
+
+This repository is also a Claude Code plugin with one skill, [`gls-shipping`](https://github.com/bitranox/lib_gls_api/blob/main/skills/gls-shipping/SKILL.md).
+It teaches Claude to ship with this library: safe ordering, labels, errors, cancelling and the command line.
+
+```text
+/plugin marketplace add bitranox/lib_gls_api
+/plugin install lib-gls-api
+```
+
 ## Documentation
 
 - [Configuration](https://github.com/bitranox/lib_gls_api/blob/main/docs/configuration.md): every key, the layers, secrets and the `.env` rule

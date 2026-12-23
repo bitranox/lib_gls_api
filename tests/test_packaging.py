@@ -34,13 +34,15 @@ ALLOWED_TOP_LEVEL = frozenset(
         "src",
         "tests",
         "docs",
+        "skills",
+        ".claude-plugin",
     }
 )
-REQUIRED_TOP_LEVEL = frozenset({"PKG-INFO", "pyproject.toml", "src", "tests"})
+REQUIRED_TOP_LEVEL = frozenset({"PKG-INFO", "pyproject.toml", "src", "tests", "skills", ".claude-plugin"})
 
 # Files and directories that exist in working trees and must never ship. Tracked ones are
 # named in the repository; the others are hidden locally through .git/info/exclude.
-DECOY_FILES = ("handover.md", "OPEN-WORK.md", "EXECUTION-USER-REVIEW.md", "scratch.sh", ".private/notes.txt")
+DECOY_FILES = ("handover.md", "OPEN-WORK.md", "EXECUTION-USER-REVIEW.md", "scratch.sh", ".private/notes.txt", "skills/gls-shipping/.skillwriter/notes.md")
 
 REQUIRED_WHEEL_DATA = (f"{PACKAGE}/py.typed", f"{PACKAGE}/defaultconfig.toml", f"{PACKAGE}/defaultconfig.d/20-gls.toml")
 
@@ -51,7 +53,7 @@ def _copy_tree_with_decoys(destination: Path) -> Path:
     root.mkdir()
     for name in ("pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", ".gitignore"):
         shutil.copy2(PROJECT_ROOT / name, root / name)
-    for name in ("src", "docs", "tests"):
+    for name in ("src", "docs", "tests", "skills", ".claude-plugin"):
         shutil.copytree(PROJECT_ROOT / name, root / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for decoy in DECOY_FILES:
         path = root / decoy
@@ -104,6 +106,7 @@ def test_the_sdist_holds_only_allowlisted_top_level_entries(sdist_members: list[
 
     assert not unexpected, f"the sdist ships files outside the allowlist: {unexpected}"
     assert not missing, f"the sdist lacks required entries: {missing}"
+    assert [member for member in sdist_members if member.startswith("skills/") and member.endswith(".md")] == ["skills/gls-shipping/SKILL.md"]
 
 
 @pytest.mark.os_agnostic

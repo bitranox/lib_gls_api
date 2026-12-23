@@ -97,6 +97,8 @@ include = [
     "/src/lib_gls_api",
     "/tests/*.py",
     "/docs",
+    "/skills/gls-shipping/SKILL.md",
+    "/.claude-plugin/*.json",
     "/README.md",
     "/LICENSE",
     "/CHANGELOG.md",

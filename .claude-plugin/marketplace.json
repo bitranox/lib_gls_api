@@ -1,0 +1,16 @@
+{
+  "name": "lib-gls-api",
+  "owner": {
+    "name": "bitranox"
+  },
+  "metadata": {
+    "description": "lib_gls_api delivered as a single Claude Code plugin: a skill to ship with GLS through the typed Python client and its command line."
+  },
+  "plugins": [
+    {
+      "name": "lib-gls-api",
+      "source": ".",
+      "description": "Ship with GLS: create shipments and labels, print your own labels from the data, cancel, track, find parcel shops and order pickups with lib_gls_api."
+    }
+  ]
+}

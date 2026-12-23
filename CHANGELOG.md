@@ -12,3 +12,4 @@ the [Keep a Changelog](https://keepachangelog.com/) format.
   delivery, parcel shops and pickup orders.
 - Command line `lib-gls-api` with a `--json` envelope and exit codes 0, 1 and 2.
 - Layered configuration with HTTP Basic and OAuth2 client credentials.
+- Claude Code plugin with the skill `gls-shipping`.
