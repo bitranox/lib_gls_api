@@ -56,9 +56,19 @@ With `--json` one ASCII JSON object is printed:
 repeating a command that changes something: see [errors.md](errors.md). A command that changes
 nothing has no `outcome` once its request may have left; it can always be repeated. `cancel` with several
 parcels has one outcome for all: `unknown` if one is unknown, else `completed` if one was
-cancelled; `data.parcels` and `data.failed` name each parcel, and `error.message` counts them. Label bytes are never in
-the output; `data.files` names the saved files. When a file cannot be saved, such as on a full disk,
-`ship` and `reprint` keep the others, end with `2` and the outcome `completed`, and name each parcel
-that needs a reprint. When GLS sent fewer parcels or labels than asked for,
-`ship` and `reprint` still end with `0`, because the parcels exist, and warn on stderr;
+cancelled; `data.parcels` and `data.failed` name each parcel, and `error.message` counts them.
+
+Label bytes are never in the output; `data.files` names the saved files. When a file cannot be
+saved, such as on a full disk, `ship` and `reprint` keep the others and end with `2` and the outcome
+`completed`. A reprint cancels the label in use, so do what the message says: when some files were
+saved, look at them first, and reprint only a parcel that has no label.
+
+When something is missing from GLS's answer, `ship` and `reprint` still end with `0`, because the
+parcels exist, and warn on stderr:
+
+- `ship`: GLS named fewer parcels than you asked for.
+- Both: a label file was due, and none came or one cannot be read. From `ship` none is due for a
+  pickup shipment, for `default_printers` and `named_printers`, and with `print_data` false.
+
+They do not notice a smaller number of files, because one file may hold several labels.
 `data.unreadable_documents` and `data.unreadable_parcels` count what could not be read.

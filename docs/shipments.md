@@ -131,12 +131,14 @@ with create_client(load_settings()) as gls:
 `printing=` of `create_shipment` chooses what comes back; without it the settings' `[gls.labels]`
 format applies.
 
-| Choice                                    | Result                         |
-|-------------------------------------------|--------------------------------|
-| `ReturnLabels.pdf()`                      | one PDF label per parcel       |
-| `ReturnLabels.png()`                      | PNG                            |
-| `ReturnLabels.zpl(dpi=200)`               | ZPL for a 200 dpi printer      |
-| `NamedPrinters(...)`, `DefaultPrinters()` | GLS prints at its own printers |
+| Choice                                                   | Result                                                   |
+|----------------------------------------------------------|----------------------------------------------------------|
+| `ReturnLabels.pdf()`                                     | PDF                                                      |
+| `ReturnLabels.png()`, `ReturnLabels.png_200()`           | PNG; the second for a 200 dpi printer                    |
+| `ReturnLabels.zpl(dpi=200)`, `ReturnLabels.zpl(dpi=300)` | ZPL for a printer of that resolution                     |
+| `ReturnLabels.qr()`                                      | a QR code instead of a label; only in some countries     |
+| two of them, such as `ReturnLabels.pdf() + ...`          | both formats                                             |
+| `NamedPrinters(...)`, `DefaultPrinters()`                | a local GLS installation prints them; no file comes back |
 
 `created.documents` holds the files as bytes (`data`), `save_labels` writes them and never
 replaces a file unless `overwrite=True`. To print labels of your own, each
@@ -146,9 +148,17 @@ format; print the PNG there, or draw the label from this data.
 
 A created shipment always names at least one parcel. An entry of GLS's answer that cannot be read
 is left out, so it does not cost you the rest: `created.unreadable_documents` counts the files,
-`created.unreadable_parcels` the parcels. For a file that is missing, `reprint_parcel` makes a new
-label. Compare `len(created.parcels)` with the parcels you asked for; `ship` on the command line
-does, and warns on stderr.
+`created.unreadable_parcels` the parcels.
+
+To see whether a parcel is missing, compare `len(created.parcels)` with the parcels you asked for.
+The number of files says nothing about it: one file may hold several labels, and two formats give
+two files. No file at all comes back for a pickup shipment (`PickAndShipService`,
+`PickAndReturnService`), from `NamedPrinters` and `DefaultPrinters`, and with
+`ReturnOptions(print_data=False)`.
+
+`reprint_parcel` makes a new label and cancels the one in use. Look at the saved files first, and
+reprint only a parcel that has no label; nothing in the answer says which parcel a file belongs to.
+What the command line checks for you is in [cli.md](cli.md#for-scripts).
 
 To keep an answer, store `created.model_dump_json()` and read it with
 `CreatedShipment.model_validate_json(text)`. The files in it are ordinary base64.

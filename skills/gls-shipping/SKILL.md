@@ -67,7 +67,7 @@ with create_client(load_settings()) as gls:
     if not report.valid:
         raise SystemExit([(issue.rule, issue.location) for issue in report.issues])
     created = gls.create_shipment(shipment, printing=ReturnLabels.zpl(dpi=300))  # REAL shipment
-    paths = save_labels(created, "out", stem="ORDER-1")  # out/ORDER-1-1.zpl, out/ORDER-1-2.zpl
+    paths = save_labels(created, "out", stem="ORDER-1")  # out/ORDER-1-1.zpl, ...: one for each file GLS sent
     print(created.track_ids, paths)
 ```
 
@@ -76,11 +76,15 @@ with create_client(load_settings()) as gls:
   other: for a Datamax or other printer, print the PNG or draw the label yourself (below).
 - `save_labels` makes the folder and never replaces a file unless `overwrite=True`. When it fails (disk full), it raises an
   `OSError`, not a `GlsError`, and leaves none of the files. `created` still holds the labels: call it again with
-  another folder. Only when the program has ended, reprint. Never ship again.
+  another folder. Reprint only when the program has ended and `created` is lost. Never ship again.
 - `created.documents` are the files (`.data` bytes, `.format`). `created.model_dump_json()` keeps the whole answer,
   labels included; `CreatedShipment.model_validate_json(text)` reads it back.
-- Compare `len(created.parcels)` and `len(created.documents)` with the number of parcels. A missing label comes from a
-  reprint.
+- **Compare only `len(created.parcels)` with the parcels you asked for**; look up a missing parcel by your reference. The
+  number of files says nothing about the parcels: one file may hold several labels, two formats give two files, and a
+  pickup shipment, `NamedPrinters`, `DefaultPrinters` and `ReturnOptions(print_data=False)` give none.
+  `created.unreadable_documents` counts files that could not be read.
+- **A reprint cancels the label in use.** Look at the saved files first, and reprint only a parcel that has no label.
+  Nothing in the answer says which parcel a file belongs to.
 
 A label that is lost, by TrackID and the day the parcel was created:
 
@@ -149,7 +153,7 @@ it is `None`:
 | `not_sent`  | GLS never got it                           | fix the cause, then send it again                                      |
 | `refused`   | GLS said no, nothing was done              | fix the request (`InvalidRequestError.field`)                          |
 | `unknown`   | it may or may not exist (a timeout)        | do not repeat; look it up. Found: reprint. Not found: a person decides |
-| `completed` | it was done, but the answer cannot be used | do not repeat; look up the parcel, reprint                             |
+| `completed` | it was done, but the answer cannot be used | do not repeat; look it up, reprint a parcel that has no label          |
 
 ```python
 from datetime import date
@@ -248,7 +252,7 @@ else
     case "$outcome" in
         not_sent)  echo "not sent: fix the cause and run it again" >&2 ;;
         refused)   echo "refused: correct order.json" >&2; printf '%s\n' "$answer" | jq -r '.error.message, .error.field' >&2 ;;
-        completed) echo "the parcels EXIST: reprint, do not ship again" >&2; printf '%s\n' "$answer" | jq '.data, .error' >&2 ;;
+        completed) echo "the parcels EXIST: do not ship again; do what the message says" >&2; printf '%s\n' "$answer" | jq '.data, .error' >&2 ;;
         *)         echo "it may exist (rc $rc): do not repeat, look up ORDER-6" >&2 ;;
     esac
     exit "$rc"
@@ -257,12 +261,14 @@ fi
 
 - Exit codes: 0 done or yes; 1 the answer is no (not valid, not cancelled, nothing found); 2 an error; 130 Ctrl-C,
   without JSON. `ship` never ends with 1.
-- `--json` prints `ok`, `command`, `data`, `skipped`, `error`. `data.files` names the saved labels; warnings such as a
-  missing label go to stderr.
+- `--json` prints `ok`, `command`, `data`, `skipped`, `error`. `data.files` names the saved files.
+- With exit 0, read stderr too: `ship` warns there when GLS named fewer parcels than asked for, when a label file cannot
+  be read, and when no file came although one was due. It does not notice a smaller number of files.
 - `track --shipment-reference REF --from DAY --to DAY --json` gives a list, `.data[].track_id`; `[]` with exit 1 means
   nothing found, which is no permission to ship again.
 - Label choices: `PDF`, `PNG`, `PNG_200`, or `ZEBRA` with the template `ZPL_200` or `ZPL_300`.
-- A label that could not be saved gives exit 2 and `completed`, and names each parcel to reprint.
+- A file that could not be saved gives exit 2 and `completed`; the others are kept. Do what the message says: look at the
+  saved files (`data.files`) first, and reprint only a parcel that has no label.
 
 ```text
 lib-gls-api validate order.json

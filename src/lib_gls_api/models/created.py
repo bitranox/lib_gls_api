@@ -240,7 +240,8 @@ class CreatedShipment(AnswerModel):
     """What GLS created: at least one parcel. The number of files says nothing about the number of parcels.
 
     The parcels exist once GLS has answered, so an entry that cannot be read is left out and counted
-    in ``unreadable_parcels`` or ``unreadable_documents``. For a missing label, reprint the parcel.
+    in ``unreadable_parcels`` or ``unreadable_documents``. A reprint cancels the label in use, so
+    reprint only a parcel that has none.
     """
 
     parcels: Annotated[Several[ParcelData], Many, Field(min_length=1)] = Field(validation_alias="ParcelData")
