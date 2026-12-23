@@ -63,13 +63,16 @@ def test_a_country_without_a_shop_is_a_no(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("command", [POD, COUNTRY], ids=["pod", "country"])
-def test_an_existing_file_is_kept_and_nothing_is_asked(command: tuple[str, ...], tmp_path: Path) -> None:
+def test_an_existing_file_is_kept_and_nothing_is_asked(command: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     target = tmp_path / "kept"
     target.write_bytes(b"old")
     with running_server([answer({**PROOF, "ParcelShop": ()})]) as server:
-        assert _run(server, *command, str(target)) == 2
+        assert _run(server, *command, str(target), "--json") == 2
 
     assert (server.requests, target.read_bytes()) == ([], b"old")
+    # Only a usage error needs no outcome to say that nothing was sent.
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert error["type"] == "UsageError" or error["outcome"] == "not_sent"
 
 
 def test_pod_replaces_a_file_when_told_to(tmp_path: Path) -> None:

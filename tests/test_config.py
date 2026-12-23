@@ -163,6 +163,11 @@ def test_zebra_with_a_resolution_is_a_valid_default() -> None:
     assert settings_from_section({"labels": {"format": "zebra", "template": "zpl_300"}}).labels.template is TemplateSet.ZPL_300
 
 
+def test_the_path_of_a_secret_file_may_hold_a_byte_that_is_no_utf_8() -> None:
+    path = Path("/x").absolute() / f"caf{chr(0xDCE9)}"  # how Python reads such a name from the system
+    assert settings_from_section(BASIC | {"password": "", "password_file": str(path)}).password_file == path
+
+
 @pytest.mark.parametrize(
     ("content", "secret"),
     [

@@ -55,7 +55,7 @@ _AUTHORITY = re.compile(r"(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?"
 _REQUESTER = re.compile(r"[\x20-\x7e]{1,100}")
 
 
-def _setting_text(value: object) -> object:
+def _setting(value: object) -> object:
     # The environment and .env layers read digits as a number and true/false as a flag, so a
     # contact ID or a password of digits arrives as an int. Both are written back exactly: a
     # number whose text would change (a leading zero, an exponent) is left as text there. A flag
@@ -66,6 +66,11 @@ def _setting_text(value: object) -> object:
         raise ValueError("was read as a true/false value; set it in a configuration file in quotes, or use the _file key for a secret")
     if isinstance(value, (int, float)):
         return str(value)
+    return value
+
+
+def _setting_text(value: object) -> object:
+    value = _setting(value)
     if isinstance(value, str) and any("\ud800" <= char <= "\udfff" for char in value):
         # A byte the environment could not decode; the encoder's own error would quote the secret.
         raise ValueError("is not valid UTF-8 text")
@@ -155,7 +160,7 @@ def _absolute(path: Path | None) -> Path | None:
 
 _Text = Annotated[str | None, BeforeValidator(_setting_text)]
 _Secret = Annotated[SecretStr | None, BeforeValidator(_setting_text)]
-_AbsolutePath = Annotated[Path | None, AfterValidator(_absolute), BeforeValidator(_setting_text)]
+_AbsolutePath = Annotated[Path | None, AfterValidator(_absolute), BeforeValidator(_setting)]  # a file name may hold any byte
 _ShortText = Annotated[Annotated[str, StringConstraints(max_length=40)] | None, AfterValidator(_sendable), BeforeValidator(_setting_text)]
 _Seconds = Annotated[float, Field(gt=0, le=MAX_TIMEOUT_SECONDS, allow_inf_nan=False)]
 

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import rich_click as click
 
+from ..adapters.files import refuse_existing
 from ..commands.parcelshops import save_shops
 from ..domain.enums import ParcelShopType
 from ..domain.errors import NotFoundError
@@ -52,6 +54,8 @@ def country(ctx: click.Context, *, country_code: str, target: str, overwrite: bo
     """Save every parcel shop of a country."""
 
     def work() -> Result:
+        if not overwrite:
+            refuse_existing(Path(target))
         with client_of(ctx, changes=False) as client:
             count = save_shops(client, country_code, target, overwrite=overwrite)
         return Result({"shops": count, "file": target}, no=count == 0)

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..adapters.files import atomic_create, atomic_write, refuse_existing
+from ..adapters.files import atomic_create, atomic_write
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -29,13 +29,11 @@ def save_shops(client: GlsClient, country_code: str, target: str | Path, *, over
         The number of shops.
 
     Raises:
-        FileExistsError: The file exists and ``overwrite`` is false; nothing was asked.
+        FileExistsError: The file exists and ``overwrite`` is false. Look before the call too: this is found after the download.
         GlsError: GLS gave no list, or one that cannot be read; no file is left.
         OSError: The file cannot be written.
     """
     path = Path(target)
-    if not overwrite:
-        refuse_existing(path)
     lines = _Lines()
     with client.open_parcel_shops(country_code) as shops:
         path.parent.mkdir(parents=True, exist_ok=True)

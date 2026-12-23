@@ -19,6 +19,7 @@ from fake_gls import (
     Recorded,
     Reply,
     Silent,
+    Trickle,
     answer,
     make_settings,
     refusal,
@@ -220,6 +221,13 @@ def test_a_token_url_that_asks_for_a_long_wait_is_not_asked_early() -> None:
     assert (clock.sleeps, len(server.requests)) == ([], 1)
 
 
+def test_a_token_refusal_that_stalls_is_not_asked_for_again() -> None:
+    with running_server([Trickle(status=503), token(), answer({})]) as server:
+        with pytest.raises(ServerError):
+            _read(_transport(server, http={"token_timeout": 0.6}))
+        assert len(server.requests) == 1
+
+
 class _HeldSender:
     """A token request that stays under way until the test ends it."""
 
@@ -264,6 +272,7 @@ def test_waiting_for_the_token_of_another_thread_ends_with_the_budget_of_the_cal
 
     assert ended
     assert isinstance(second.exception(), RequestTimeoutError)
+    assert "within 0.05 seconds" in str(second.exception())
     assert first.result() == "Bearer one"
 
 

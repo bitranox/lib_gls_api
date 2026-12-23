@@ -750,7 +750,7 @@ def parse_answer(body: bytes, *, at: str = "<answer>") -> object:
         problem = "holds more objects than an answer of its size can have"
     else:
         try:
-            return _read_repaired(body)
+            return read_repaired(body)
         except ValueError:
             problem = "is not JSON"
         except MemoryError:
@@ -763,7 +763,12 @@ def parse_answer(body: bytes, *, at: str = "<answer>") -> object:
 _SURROGATE = re.compile(r"\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|(\\u[dD][89a-fA-F][0-9a-fA-F]{2})")
 
 
-def _read_repaired(body: bytes) -> object:
+def read_repaired(body: bytes) -> object:
+    """Return the value of a JSON text; what is no UTF-8 in it reads as U+FFFD.
+
+    Raises:
+        ValueError: The text is no JSON.
+    """
     try:
         return read_json(body)
     except ValueError:

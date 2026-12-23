@@ -6,6 +6,7 @@ from pathlib import Path
 
 import rich_click as click
 
+from ..adapters.files import refuse_existing
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import NotFoundError, WrongParcelStatusError
 from ..labels import save_document
@@ -68,8 +69,11 @@ def pod(ctx: click.Context, *, target: str, overwrite: bool, as_json: bool, **gi
         parcel = identifier(given)
         if parcel is None:
             raise click.UsageError("name the parcel, for example with --track-id")
-        if not overwrite and Path(target).exists():
-            raise click.UsageError("the file exists; pass --overwrite to replace it")
+        if not overwrite:
+            try:
+                refuse_existing(Path(target))
+            except FileExistsError:
+                raise click.UsageError("the file exists; pass --overwrite to replace it") from None
         with client_of(ctx, changes=False) as client:
             try:
                 proof = client.proof_of_delivery(parcel)

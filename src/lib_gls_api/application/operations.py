@@ -156,11 +156,13 @@ class RawResponse:
         status: The HTTP status.
         headers: The headers, their names in lower case. GLS puts refused values into them.
         body: The body; the first few KiB of it when the status is not a success.
+        late: Whether the body of a refusal did not arrive in time, so that ``body`` is empty.
     """
 
     status: int
     headers: Mapping[str, str] = field(repr=False)
     body: bytes = field(repr=False)
+    late: bool = False
 
     @property
     def succeeded(self) -> bool:
@@ -177,12 +179,14 @@ class SpooledResponse:
         headers: The headers, their names in lower case.
         body: The first few KiB of the body when the status is not a success, else empty.
         file: The body of a success, positioned at its start.
+        late: Whether the body of a refusal did not arrive in time, so that ``body`` is empty.
     """
 
     status: int
     headers: Mapping[str, str] = field(repr=False)
     body: bytes = field(repr=False)
     file: BinaryIO = field(repr=False)
+    late: bool = False
 
     @property
     def succeeded(self) -> bool:

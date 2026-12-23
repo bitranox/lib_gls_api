@@ -84,12 +84,20 @@ def test_plain_numbers_are_read(capsys: pytest.CaptureFixture[str]) -> None:
         assert "-48.25" in json.dumps(server.requests[0].json)
 
 
+@pytest.mark.parametrize(("given", "sent"), [("+16.37", 16.37), ("16.", 16.0), (".5", 0.5), ("1e1", 10.0), ("16.3712345678901234567", 16.3712345679)])
+def test_a_coordinate_may_be_written_as_python_reads_it(given: str, sent: float) -> None:
+    with running_server([answer({"ParcelShop": []})]) as server:
+        assert _run(server, "parcelshops", "near", "--latitude", "48", "--longitude", given, "--max", "+7") == 1
+        assert str(sent) in json.dumps(server.requests[0].json)
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="making a link needs a privilege there")
-def test_a_link_to_nowhere_is_a_file_that_exists_before_a_country_is_asked_for(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("command", [("parcelshops", "country", "AT"), ("pod", "--track-id", "ABCD1234")], ids=["country", "pod"])
+def test_a_link_to_nowhere_is_a_file_that_exists_before_gls_is_asked(command: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     target = tmp_path / "shops.jsonl"
     target.symlink_to(tmp_path / "gone")
     with running_server([answer({"ParcelShop": []})]) as server:
-        assert _run(server, "parcelshops", "country", "AT", "--out", str(target)) == 2
+        assert _run(server, *command, "--out", str(target)) == 2
         assert server.requests == []
     assert "the file exists" in capsys.readouterr().err
 

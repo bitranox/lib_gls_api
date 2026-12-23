@@ -122,7 +122,7 @@ class _Spooled:
         return SpooledResponse(status=response.status_code, headers=_headers(response), body=b"", file=file)
 
     def refused(self, answer: RawResponse) -> SpooledResponse:
-        return SpooledResponse(status=answer.status, headers=answer.headers, body=answer.body, file=io.BytesIO())
+        return SpooledResponse(status=answer.status, headers=answer.headers, body=answer.body, file=io.BytesIO(), late=answer.late)
 
     def discard(self, result: SpooledResponse) -> None:
         result.close()
@@ -219,7 +219,7 @@ class HttpxSender:
             handover.abandon()
             if refusals:
                 # GLS has answered; only the body, which rarely says more than the headers, is late.
-                return receiver.refused(refusals[0])
+                return receiver.refused(replace(refusals[0], late=True))
             failure = _too_late(limits.timeout) if handover.sent else _not_connected(limits.timeout)
         except httpx2.RequestError as exc:
             failure = _failure(exc, timeout=limits.timeout, sent=handover.sent)

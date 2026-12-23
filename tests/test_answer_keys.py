@@ -7,7 +7,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from fake_gls import answer, make_settings, running_server
+from fake_gls import Reply, answer, make_settings, running_server
 
 from lib_gls_api import CreatedShipment, Outcome, UnexpectedResponseError, create_client
 from lib_gls_api.cli import main
@@ -142,6 +142,13 @@ def test_an_answer_that_is_no_shop_list_is_not_a_country_without_shops(body: obj
         list(found)
 
     assert [problem.field for problem in caught.value.problems] == ["ParcelShop"]
+
+
+@pytest.mark.parametrize("around", [b'\xef\xbb\xbf{"ParcelShop": %s}', b'{"note": "\xfc", "ParcelShop": %s}'], ids=["byte-order-mark", "odd-byte"])
+def test_an_odd_byte_beside_the_shops_of_a_country_costs_no_shop(around: bytes) -> None:
+    body = around.replace(b"%s", json.dumps([SHOP]).encode())
+    with running_server([Reply(body=body)]) as server, create_client(make_settings(server)) as gls, gls.open_parcel_shops("AT") as found:
+        assert [shop.shop_id for shop in found] == ["S1"]
 
 
 def test_a_null_in_the_shop_list_of_a_country_is_no_shop() -> None:

@@ -140,7 +140,7 @@ class OAuthAuthenticator:
         # The lock is held while the token is fetched: the other threads wait for that one token.
         with self._locked() as held:
             if not held:
-                raise RequestTimeoutError(OPERATION_NAME, seconds=self._endpoint.timeout)
+                raise RequestTimeoutError(OPERATION_NAME, seconds=self._limit())
             if self._token is None or self._clock.monotonic() >= self._token.renew_at:
                 self._token = self._fetched()
             return _bearer(self._token)
@@ -171,6 +171,11 @@ class OAuthAuthenticator:
             if held:
                 self._lock.release()
 
+    def _limit(self) -> float:
+        """Return the seconds to name when the time of the call was used up before the token request."""
+        budget = active_budget()
+        return self._endpoint.timeout if budget is None else budget.seconds
+
     def _fetched(self) -> AccessToken:
         retry = 0
         while True:
@@ -192,7 +197,7 @@ class OAuthAuthenticator:
         budget = active_budget()
         timeout = self._endpoint.timeout if budget is None else min(self._endpoint.timeout, budget.remaining())
         if timeout <= 0:
-            return _FailedFetch(RequestTimeoutError(OPERATION_NAME, seconds=self._endpoint.timeout))
+            return _FailedFetch(RequestTimeoutError(OPERATION_NAME, seconds=self._limit()))
         try:
             answer = self._sender.send(self._request, limits=ExchangeLimits(timeout=timeout, max_bytes=_MAX_TOKEN_ANSWER_BYTES))
         except ExchangeFailedError as exc:
@@ -200,6 +205,8 @@ class OAuthAuthenticator:
             if exc.kind is FailureKind.UNSENDABLE:
                 raise error from None  # it would fail the same way again
             return _FailedFetch(error)
+        if answer.late:
+            raise _refusal(answer)  # the caller has waited the full time already
         return answer if answer.succeeded else _FailedFetch(_refusal(answer), asked=retry_after(answer.headers.get("retry-after", "")))
 
     def _token_from(self, answer: RawResponse, *, started: float) -> AccessToken:

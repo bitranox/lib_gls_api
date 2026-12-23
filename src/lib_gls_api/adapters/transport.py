@@ -356,7 +356,8 @@ def _write_failed(request: OperationRequest, failure: ExchangeFailedError) -> _F
 
 def _refused_read(request: OperationRequest, answer: RawResponse | SpooledResponse) -> _Failed:
     error = refusal_error(request.spec.name, refusal=read_refusal(answer), outcome=None)
-    again = isinstance(error, (ServerError, ThrottledError))
+    # After a late body the caller has waited the full time already.
+    again = isinstance(error, (ServerError, ThrottledError)) and not answer.late
     return _Failed(error, again=again, asked=retry_after(answer.headers.get("retry-after", "")))
 
 

@@ -67,8 +67,8 @@ class _PlainNumber(_NumberType):
         return self._read(text)
 
 
-PLAIN_INT = _PlainNumber(name="integer", pattern=r"-?[0-9]{1,18}", read=int, rule="a whole number")
-PLAIN_FLOAT = _PlainNumber(name="float", pattern=r"-?[0-9]{1,18}(\.[0-9]{1,18})?", read=float, rule="a number such as 48.2")
+PLAIN_INT = _PlainNumber(name="integer", pattern=r"[+-]?[0-9]{1,18}", read=int, rule="a whole number")
+PLAIN_FLOAT = _PlainNumber(name="float", pattern=r"[+-]?([0-9]{1,18}(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]{1,2})?", read=float, rule="a number such as 48.2")
 
 
 def option(*param_decls: str, **attrs: Any) -> _CommandDecorator:

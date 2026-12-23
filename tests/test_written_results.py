@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import json
 import os
 import subprocess
@@ -79,11 +80,22 @@ def test_a_refusal_whose_body_stalls_keeps_its_status() -> None:
 
 @pytest.mark.os_agnostic
 def test_a_server_error_whose_body_stalls_keeps_its_status() -> None:
-    with running_server([Trickle(status=503)]) as server:
-        client = server.owns(create_client(make_settings(server, http={"request_timeout": 0.6, "max_retries": 0})))
+    # Asked once only: the caller has waited the full time already.
+    with running_server([Trickle(status=503), answer({})]) as server:
+        client = server.owns(create_client(make_settings(server, http={"request_timeout": 0.6})))
         with pytest.raises(ServerError) as caught:
             client.parcel_shop("AT-1")
+        assert len(server.requests) == 1
     assert caught.value.status == 503
+
+
+@pytest.mark.os_agnostic
+def test_a_download_whose_refusal_stalls_is_asked_for_once() -> None:
+    with running_server([Trickle(status=503), answer({"ParcelShop": []})]) as server:
+        client = server.owns(create_client(make_settings(server, http={"shop_list_timeout": 0.6})))
+        with pytest.raises(ServerError), client.open_parcel_shops("AT"):
+            pytest.fail("the block must not run")
+        assert len(server.requests) == 1
 
 
 @pytest.mark.os_agnostic
@@ -104,12 +116,30 @@ def test_a_file_is_on_the_disk_before_it_gets_its_name(tmp_path: Path, monkeypat
     assert target.read_bytes() == b"label"
 
 
-def _command(url: str, *argv: str, stdout: int, home: Path) -> subprocess.CompletedProcess[str]:
+@pytest.mark.os_agnostic
+def test_a_copied_file_is_on_the_disk_before_its_source_is_gone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    synced: list[int] = []
+    real = os.fsync
+
+    def fsync(handle: int) -> None:
+        synced.append(os.fstat(handle).st_size)
+        real(handle)
+
+    def no_links(_source: object, _target: object) -> None:
+        raise PermissionError(errno.EPERM, "no links here")
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(os, "link", no_links)
+    atomic_create(tmp_path / "label.pdf", chunks=[b"label"])
+    assert synced[:2] == [5, 5]
+
+
+def _command(url: str, *argv: str, stdout: int, home: Path, stderr: int = subprocess.PIPE) -> subprocess.CompletedProcess[str]:
     key = "LIB_GLS_API___GLS__"
     settings = {"BASE_URL": url, "PATH_PREFIX": PREFIX, "AUTH": "basic", "USERNAME": "shop", "PASSWORD": PASSWORD, "CONTACT_ID": "1234567"}
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home), **{key + name: value for name, value in settings.items()}}
     argv = (sys.executable, "-m", "lib_gls_api", *argv)
-    return subprocess.run(argv, stdout=stdout, stderr=subprocess.PIPE, encoding="utf-8", env=env, cwd=home, timeout=60, check=False)  # noqa: S603 - this package's own command line
+    return subprocess.run(argv, stdout=stdout, stderr=stderr, encoding="utf-8", env=env, cwd=home, timeout=60, check=False)  # noqa: S603 - this package's own command line
 
 
 @pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs a device that is always full")
@@ -129,6 +159,25 @@ def test_a_shipment_is_named_when_its_result_cannot_be_written(tmp_path: Path, a
     assert "do not repeat" in done.stderr
     assert "ABCD1234" in done.stderr
     assert "Traceback" not in done.stderr
+
+
+@pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs a device that is always full")
+@pytest.mark.os_posix
+def test_a_warning_nobody_can_read_does_not_cost_the_result(tmp_path: Path) -> None:
+    request = tmp_path / "request.json"
+    request.write_text(json.dumps(REQUEST), encoding="utf-8")
+    without_a_label = {"CreatedShipment": {key: value for key, value in CREATED["CreatedShipment"].items() if key != "PrintData"}}
+    full = os.open("/dev/full", os.O_WRONLY)
+    try:
+        with running_server([answer(without_a_label), answer(without_a_label)]) as server:
+            argv = ("ship", str(request), "--out", str(tmp_path / "labels"), "--json")
+            heard = _command(server.url, *argv, stdout=subprocess.PIPE, home=tmp_path)
+            unheard = _command(server.url, *argv, stdout=subprocess.PIPE, stderr=full, home=tmp_path)
+    finally:
+        os.close(full)
+    assert "warning:" in heard.stderr
+    assert (unheard.returncode, unheard.stdout) == (0, heard.stdout)
+    assert "ABCD1234" in unheard.stdout
 
 
 @pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs a device that is always full")

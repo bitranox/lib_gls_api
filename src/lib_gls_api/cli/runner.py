@@ -157,8 +157,10 @@ def _attempt(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -
 
 
 def _print_result(name: str, result: Result, *, as_json: bool) -> None:
-    for warning in result.warnings:
-        click.echo(f"warning: {printable(warning)}", err=True)
+    # A stderr that takes nothing must not cost the result.
+    with contextlib.suppress(OSError):
+        for warning in result.warnings:
+            click.echo(f"warning: {printable(warning)}", err=True)
     if as_json:
         _print_envelope(name, ok=True, data=result.data, skipped=result.skipped, error=None)
         return

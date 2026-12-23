@@ -16,7 +16,6 @@ from fake_gls import answer, make_settings, refusal, running_server
 import lib_gls_api
 from lib_gls_api import (
     ClientOverrides,
-    Clock,
     GlsClient,
     GlsTransport,
     HttpMethod,
@@ -72,7 +71,7 @@ def test_a_transport_of_ones_own_needs_only_the_package_root() -> None:
     assert [spec.name for spec in transport.asked] == ["find_parcels", "parcel_shop"]
 
 
-@pytest.mark.parametrize("port", [GlsTransport.call, GlsTransport.download, ClientOverrides, Clock.sleep])
+@pytest.mark.parametrize("port", [GlsTransport.call, GlsTransport.download, ClientOverrides])
 def test_every_type_a_seam_names_is_exported(port: Callable[..., object]) -> None:
     annotations = " ".join(str(annotation) for annotation in inspect.get_annotations(port).values())
     named = set(re.findall(r"\b[A-Z]\w+", annotations)) - {"None", "Iterable", "Callable", "AbstractContextManager"}

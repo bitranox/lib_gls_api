@@ -10,9 +10,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, cast
 
-from ..adapters.wire import read_json
 from ..domain.errors import FieldProblem
-from ._base import AnswerFormatError, as_fields
+from ._base import AnswerFormatError, as_fields, read_repaired
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -76,7 +75,7 @@ class _RowScanner:
         if self._depth or self._in_text:
             raise _refused(f"ends early, after {self._count} complete entries", field=self._key)
         try:
-            frame = read_json(bytes(self._frame))
+            frame = read_repaired(bytes(self._frame))
         except ValueError:
             frame = None
         if not isinstance(frame, dict):
