@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-__all__ = ["Handover"]
+__all__ = ["Handover", "SendRecord"]
 
 
 class Handover:
@@ -50,3 +50,31 @@ class Handover:
         """Whether nobody waits any more."""
         with self._lock:
             return self._abandoned
+
+
+class SendRecord:
+    """Tells who made a call, also after an interrupt, whether its request was sent.
+
+    A call can take several attempts, each with a :class:`Handover` of its own. Only an attempt
+    that was not sent is followed by another one of a write, so the last one decides.
+
+    Attributes:
+        last: The latest attempt, or None before the first.
+
+    Examples:
+        >>> record = SendRecord()
+        >>> record.sent
+        False
+        >>> record.last = Handover()
+        >>> record.last.claim(), record.sent
+        (True, True)
+    """
+
+    def __init__(self) -> None:
+        """Start before the first attempt."""
+        self.last: Handover | None = None
+
+    @property
+    def sent(self) -> bool:
+        """Whether the request of the latest attempt may have left."""
+        return self.last is not None and self.last.sent

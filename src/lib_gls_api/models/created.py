@@ -264,3 +264,8 @@ class CreatedShipment(AnswerModel):
     def track_ids(self) -> tuple[str, ...]:
         """The TrackID of each parcel."""
         return tuple(parcel.track_id for parcel in self.parcels)
+
+    @property
+    def all_track_ids(self) -> tuple[str, ...]:
+        """The TrackID of each parcel, each followed by the one of its exchange parcel, if it has one."""
+        return tuple(name for parcel in self.parcels for name in (parcel.track_id, parcel.exchange_track_id) if name)

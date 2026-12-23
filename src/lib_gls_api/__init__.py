@@ -6,7 +6,8 @@ from .__init__conf__ import print_info
 from .adapters.transport import ShipItTransport
 from .application.ports import GlsTransport
 from .builders import parcel_shipment, pickup_shipment, shop_delivery_shipment, shop_return_shipment
-from .client import ClientDefaults, FailedCancellation, GlsClient, ParcelShopStream, ShipmentCancellation
+from .cancellation import FailedCancellation, ShipmentCancellation
+from .client import ClientDefaults, GlsClient, ParcelShopStream
 from .composition import ClientOverrides, create_client, create_transport
 from .config import GlsSettings, HttpSettings, LabelSettings, load_settings
 from .domain.enums import (

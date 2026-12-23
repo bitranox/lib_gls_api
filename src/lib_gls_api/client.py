@@ -16,8 +16,10 @@ from typing import TYPE_CHECKING, Annotated, TypeVar
 from pydantic import BaseModel, Field, TypeAdapter
 
 from .application import operations as api
+from .application.handover import SendRecord
 from .builders import parcel_shipment
-from .domain.errors import CompletedButUnreadableError, FieldProblem, GlsError, RequestValueError, UnreadableAnswerError
+from .cancellation import FailedCancellation, ShipmentCancellation, cancel_each
+from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestValueError, UnreadableAnswerError
 from .domain.text import loggable
 from .models._base import (
     AnswerFormatError,
@@ -56,7 +58,7 @@ if TYPE_CHECKING:
     from .models.shipments import CustomContent, PrintingOptions, ReturnOptions
     from .models.tracking import TrackedParcel
 
-__all__ = ["ClientDefaults", "FailedCancellation", "GlsClient", "ParcelShopStream", "ShipmentCancellation"]
+__all__ = ["ClientDefaults", "GlsClient", "ParcelShopStream"]
 
 _logger = logging.getLogger("lib_gls_api")
 
@@ -73,32 +75,6 @@ _SHOP_ID: TypeAdapter[str] = TypeAdapter(Annotated[str, Field(pattern=r"^[A-Za-z
 
 _ONE_MIB = 1024 * 1024
 _MIDDLEWARE = "lib_gls_api"
-
-
-@dataclass(frozen=True, slots=True)
-class FailedCancellation:
-    """A parcel whose cancellation raised; ``error.outcome`` says whether it may be cancelled."""
-
-    track_id: str
-    error: GlsError
-
-
-@dataclass(frozen=True, slots=True)
-class ShipmentCancellation:
-    """What became of each parcel of a cancelled shipment.
-
-    Attributes:
-        parcels: The answers GLS gave.
-        failed: The parcels without an answer that can be used.
-    """
-
-    parcels: tuple[Cancellation, ...]
-    failed: tuple[FailedCancellation, ...] = ()
-
-    @property
-    def accepted(self) -> bool:
-        """Whether every parcel is cancelled, or GLS will cancel it."""
-        return not self.failed and all(item.accepted for item in self.parcels)
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,7 +152,7 @@ class GlsClient:
         body = {"Shipment": filled.wire(), "PrintingOptions": output.wire()} | _extras(custom_content, return_options)
         references = (*filled.references, *(reference for parcel in filled.parcels for reference in parcel.references))
         request = api.OperationRequest(api.CREATE_SHIPMENT, body=to_json_bytes(body), references=references)
-        return self._write(request, _reader(CreatedShipment, key="CreatedShipment"), track_ids=lambda found: found.track_ids)
+        return self._write(request, _reader(CreatedShipment, key="CreatedShipment"), track_ids=lambda found: found.all_track_ids)
 
     def validate_shipment(self, shipment: Shipment) -> ValidationReport:
         """Ask GLS what is wrong with a shipment, without creating it."""
@@ -187,17 +163,17 @@ class GlsClient:
 
     def cancel_parcel(self, track_id: str) -> Cancellation:
         """Cancel one parcel."""
-        track = _checked(api.CANCEL_PARCEL, _TRACK_ID, track_id, name="track_id")
-        request = api.OperationRequest(api.CANCEL_PARCEL, path_values=(("track_id", track),), references=(track,))
-        return self._write(request, _reader(Cancellation), track_ids=lambda found: (found.track_id or track,))
+        return self._cancel(_checked(api.CANCEL_PARCEL, _TRACK_ID, track_id, name="track_id"), SendRecord())
 
     def cancel_shipment(self, shipment: CreatedShipment | Sequence[str]) -> ShipmentCancellation:
         """Cancel every parcel of a shipment.
 
-        GLS cancels one parcel per request. A parcel whose request fails does not stop the others.
+        GLS cancels one parcel per request. A parcel that GLS refuses does not stop the others; a
+        failure that would hit them all does, such as no access or no connection. The parcels not
+        tried then are in ``failed`` too, with ``tried=False``. A TrackID given twice is sent once.
 
         Args:
-            shipment: What :meth:`create_shipment` returned, or the TrackIDs.
+            shipment: What :meth:`create_shipment` returned, exchange parcels included, or the TrackIDs.
 
         Returns:
             What became of each parcel; ``accepted`` is true only when all are cancelled or pending.
@@ -205,18 +181,31 @@ class GlsClient:
         Raises:
             RequestValueError: There is no TrackID, or one is not usable; nothing was sent.
         """
-        given = shipment.track_ids if isinstance(shipment, CreatedShipment) else shipment
+        if isinstance(shipment, CreatedShipment):
+            return self._cancel_created(shipment.all_track_ids)
+        given = shipment
         if isinstance(given, str) or not given:
             raise RequestValueError(api.CANCEL_PARCEL.name, problems=(FieldProblem(field="track_ids", message="must be a list of at least one TrackID"),))
         tracks = tuple(_checked(api.CANCEL_PARCEL, _TRACK_ID, track_id, name="track_id") for track_id in given)
-        done: list[Cancellation] = []
-        failed: list[FailedCancellation] = []
-        for track in tracks:
+        return cancel_each(tuple(dict.fromkeys(tracks)), self._cancel)
+
+    def _cancel_created(self, named: Sequence[str]) -> ShipmentCancellation:
+        """Cancel parcels GLS named; an ID it would not take back is reported and does not stop the others."""
+        usable: list[str] = []
+        unusable: list[FailedCancellation] = []
+        for track_id in dict.fromkeys(named):
             try:
-                done.append(self.cancel_parcel(track))
-            except GlsError as error:
-                failed.append(FailedCancellation(track_id=track, error=error))
-        return ShipmentCancellation(parcels=tuple(done), failed=tuple(failed))
+                usable.append(_checked(api.CANCEL_PARCEL, _TRACK_ID, track_id, name="track_id"))
+            except RequestValueError as error:
+                unusable.append(FailedCancellation(track_id, error, tried=False))
+        done = cancel_each(usable, self._cancel)
+        return ShipmentCancellation(parcels=done.parcels, failed=(*done.failed, *unusable))
+
+    def _cancel(self, track_id: str, record: SendRecord) -> Cancellation:
+        request = api.OperationRequest(api.CANCEL_PARCEL, path_values=(("track_id", track_id),), references=(track_id,))
+        found = self._write(request, _reader(Cancellation), track_ids=lambda found: (found.track_id or track_id,), record=record)
+        # Without it, the result of several parcels could not say which one it is about.
+        return found if found.track_id else found.model_copy(update={"track_id": track_id})
 
     def allowed_services(self, source: Place, destination: Place, *, contact_id: str | None = None) -> AllowedServices:
         """Return the products and services a route could have; without a contact ID, the general ones."""
@@ -259,7 +248,7 @@ class GlsClient:
             body["CreationDate"] = _checked(api.REPRINT_PARCEL, _DAY, created_on, name="created_on").isoformat()
         body |= {"PrintingOptions": output.wire()} | _extras(custom_content, return_options)
         request = api.OperationRequest(api.REPRINT_PARCEL, body=to_json_bytes(body), references=parcel.references)
-        return self._write(request, _reader(CreatedShipment, key="CreatedShipment"), track_ids=lambda found: found.track_ids)
+        return self._write(request, _reader(CreatedShipment, key="CreatedShipment"), track_ids=lambda found: found.all_track_ids)
 
     # --- tracking ----------------------------------------------------------------------------
 
@@ -342,8 +331,10 @@ class GlsClient:
         # Raised outside the handler: the cause would keep the values of the answer.
         raise UnreadableAnswerError(request.spec.name, problems=problems)
 
-    def _write(self, request: api.OperationRequest, read: Callable[[bytes], _T], *, track_ids: Callable[[_T], Sequence[str]]) -> _T:
-        answer = self._transport.call(request)
+    def _write(
+        self, request: api.OperationRequest, read: Callable[[bytes], _T], *, track_ids: Callable[[_T], Sequence[str]], record: SendRecord | None = None
+    ) -> _T:
+        answer = self._transport.call(request, record=record)
         name = request.spec.name
         try:
             found = read(answer.body)

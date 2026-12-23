@@ -41,6 +41,13 @@ with create_client(load_settings()) as gls:
         print(done.parcels, done.failed)  # already scanned, or a request that failed
 ```
 
+A parcel GLS refuses does not stop the others. A failure that would hit them all does: no access,
+GLS too busy or in maintenance, no connection, or no answer in time. The parcels not tried are in
+`done.failed` with `tried=False` and the outcome `not_sent`. Given what `create_shipment`
+returned, `cancel_shipment` also cancels the second parcel of an exchange (`exchange_track_id`);
+in a list of TrackIDs, name it yourself. If Ctrl-C ends the call, one log line says which parcels
+are cancelled, not cancelled, not known and never sent.
+
 A result `CANCELLATION_PENDING` means GLS will try again itself; `SCANNED` means it is too
 late. Do not repeat a cancellation whose outcome is unknown without looking first: GLS answers a
 second one with a server error.

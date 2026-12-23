@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from contextlib import AbstractContextManager
 
-    from .handover import Handover
+    from .handover import Handover, SendRecord
     from .operations import ExchangeLimits, HttpRequest, OperationRequest, RawResponse, SpooledResponse
 
 __all__ = ["Authenticator", "Clock", "GlsTransport", "HttpSender"]
@@ -17,8 +17,8 @@ __all__ = ["Authenticator", "Clock", "GlsTransport", "HttpSender"]
 class GlsTransport(Protocol):
     """Sends operations to GLS and raises the library's errors."""
 
-    def call(self, request: OperationRequest) -> RawResponse:
-        """Send ``request`` and return the successful answer."""
+    def call(self, request: OperationRequest, *, record: SendRecord | None = None) -> RawResponse:
+        """Send ``request`` and return the successful answer; ``record`` learns whether it was sent."""
         ...
 
     def download(self, request: OperationRequest) -> AbstractContextManager[Iterable[bytes]]:

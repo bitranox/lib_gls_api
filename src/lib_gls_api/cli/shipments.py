@@ -85,7 +85,10 @@ def validate(ctx: click.Context, *, request: BinaryIO, as_json: bool) -> None:
 @json_option
 @click.pass_context
 def cancel(ctx: click.Context, *, track_ids: tuple[str, ...], as_json: bool) -> None:
-    """Cancel parcels; give every TrackID of a shipment to cancel all of it."""
+    """Cancel parcels; give every TrackID of a shipment to cancel all of it.
+
+    An exchange has a second parcel with a TrackID of its own, shown as exchange_track_id.
+    """
 
     def work() -> Result:
         with client_of(ctx) as client:

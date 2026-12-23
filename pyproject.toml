@@ -249,7 +249,7 @@ layers = [
     "lib_gls_api.composition",
     "lib_gls_api.labels",
     "lib_gls_api.client",
-    "lib_gls_api.builders",
+    "lib_gls_api.builders | lib_gls_api.cancellation",
     "lib_gls_api.models",
     "lib_gls_api.adapters | lib_gls_api.config",
     "lib_gls_api.application",

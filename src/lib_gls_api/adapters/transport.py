@@ -14,7 +14,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from ..application.handover import Handover
+from ..application.handover import Handover, SendRecord
 from ..application.operations import CANCEL_PARCEL, ExchangeFailedError, ExchangeLimits, FailureKind, HttpRequest, RawResponse, SpooledResponse
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import (
@@ -119,6 +119,7 @@ class _Call(Generic[_Answer]):
     url: str
     exchange: Callable[[HttpRequest, ExchangeLimits, Handover], _Answer]
     limits: ExchangeLimits
+    record: SendRecord
 
     @property
     def write(self) -> bool:
@@ -154,11 +155,12 @@ class ShipItTransport:
         """Release the connections."""
         self._sender.close()
 
-    def call(self, request: OperationRequest) -> RawResponse:
+    def call(self, request: OperationRequest, *, record: SendRecord | None = None) -> RawResponse:
         """Send ``request`` and return the successful answer.
 
         Args:
             request: The operation with its values.
+            record: Learns whether the request was sent, for a caller that is interrupted.
 
         Returns:
             The answer, its status between 200 and 299.
@@ -174,6 +176,7 @@ class ShipItTransport:
             url=_url(self.endpoint, request),
             exchange=lambda sent, own, handover: send(sent, limits=own, handover=handover),
             limits=self._policy.limits,
+            record=record or SendRecord(),
         )
         try:
             return self._run(call)
@@ -205,6 +208,7 @@ class ShipItTransport:
             url=_url(self.endpoint, request),
             exchange=lambda sent, own, handover: spool(sent, limits=own, handover=handover),
             limits=self._policy.download_limits,
+            record=SendRecord(),
         )
         with self._run(call) as answer:
             yield _pieces(answer.file)
@@ -251,7 +255,7 @@ class ShipItTransport:
         remaining = budget.remaining()
         if remaining <= self._least_time(call):
             return _Failed(RequestTimeoutError(request.spec.name, seconds=budget.seconds, outcome=Outcome.NOT_SENT if write else None))
-        handover = Handover()
+        handover = call.record.last = Handover()
         limits = ExchangeLimits(timeout=min(call.limits.timeout, remaining), max_bytes=call.limits.max_bytes, fresh_connection=write)
         started = self._clock.monotonic()
         try:
