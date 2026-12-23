@@ -1,21 +1,7 @@
-"""Public package surface exposing greeting, failure, and metadata hooks."""
+"""Typed Python client for the GLS ShipIT REST API."""
 
 from __future__ import annotations
 
 from .__init__conf__ import print_info
-from .behaviors import (
-    CANONICAL_GREETING,
-    WritableStream,
-    emit_greeting,
-    noop_main,
-    raise_intentional_failure,
-)
 
-__all__ = [
-    "CANONICAL_GREETING",
-    "WritableStream",
-    "emit_greeting",
-    "noop_main",
-    "print_info",
-    "raise_intentional_failure",
-]
+__all__ = ["print_info"]

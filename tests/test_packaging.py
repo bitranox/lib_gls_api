@@ -40,9 +40,9 @@ REQUIRED_TOP_LEVEL = frozenset({"PKG-INFO", "pyproject.toml", "src", "tests"})
 
 # Files and directories that exist in working trees and must never ship. Tracked ones are
 # named in the repository; the others are hidden locally through .git/info/exclude.
-DECOY_FILES = ("handover.md", "OPEN-WORK.md", "EXECUTION-USER-REVIEW.md", "reset_git_history.sh", ".private/notes.txt")
+DECOY_FILES = ("handover.md", "OPEN-WORK.md", "EXECUTION-USER-REVIEW.md", "scratch.sh", ".private/notes.txt")
 
-REQUIRED_WHEEL_DATA = (f"{PACKAGE}/py.typed",)
+REQUIRED_WHEEL_DATA = (f"{PACKAGE}/py.typed", f"{PACKAGE}/defaultconfig.toml", f"{PACKAGE}/defaultconfig.d/20-gls.toml")
 
 
 def _copy_tree_with_decoys(destination: Path) -> Path:
@@ -125,3 +125,12 @@ def test_the_wheel_carries_the_package_data_the_runtime_loads(wheel_members: lis
     missing = [name for name in REQUIRED_WHEEL_DATA if name not in wheel_members]
 
     assert not missing, f"the wheel lacks package data: {missing}"
+
+
+@pytest.mark.os_agnostic
+def test_the_wheel_carries_only_the_package_and_its_metadata(wheel_members: list[str]) -> None:
+    top_level = {member.split("/", 1)[0] for member in wheel_members}
+    foreign = sorted(name for name in top_level if name != PACKAGE and not name.endswith(".dist-info"))
+
+    assert PACKAGE in top_level
+    assert not foreign, f"the wheel ships entries outside the package: {foreign}"

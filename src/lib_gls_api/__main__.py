@@ -1,14 +1,4 @@
-"""Module entry point for python -m execution.
-
-Provide the ``python -m lib_gls_api`` path mandated by the
-project's packaging guidelines. This delegates to the CLI main function
-ensuring consistent behavior between module execution and console scripts.
-
-Note:
-    Lives in the adapters layer. It bridges CPython's module execution entry
-    point to the shared CLI helper defined in cli.py.
-
-"""
+"""``python -m lib_gls_api``: the same as the console script."""
 
 from __future__ import annotations
 

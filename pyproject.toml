@@ -1,40 +1,44 @@
 [project]
 name = "lib_gls_api"
-version = "2.0.2"
-description = "Template for backward compatible python libs with registered cli commands"
+version = "0.1.0"
+description = "Typed Python client and command line for the GLS ShipIT REST API: shipments, labels, tracking, parcel shops, pickups"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "lib_cli_exit_tools>=2.5.0",
     "rich-click>=1.9.9",
-    "rtoml>=0.14.0",
+    "httpx2>=2.18.1",
+    "lib-layered-config>=9.2.0",
+    "pydantic>=2.14.4",
 ]
 license = { text = "MIT" }
 authors = [{ name = "bitranox", email = "bitranox@gmail.com" }]
-keywords = ["logging", "rich", "cli", "terminal", "ansi"]
+keywords = ["gls", "shipit", "parcel", "shipping", "label", "tracking", "api-client", "pydantic", "typed"]
 classifiers = [
+  "Development Status :: 4 - Beta",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
+  "Programming Language :: Python :: Free Threading :: 2 - Beta",
   "License :: OSI Approved :: MIT License",
   "Environment :: Console",
-  "Operating System :: OS Independent",
   "Typing :: Typed",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
 ]
 
 # System packages required for CI runners (read by GitHub Actions workflow template)
 # Format: "apt_package_name" for Ubuntu, future: {"apt": "...", "brew": "...", "choco": "..."}
 [tool.ci]
 system-dependencies-ubuntu = []
-system-dependencies-macos = []
 system-dependencies-windows-pip = []
 system-dependencies-windows-choco = []
-os = ["ubuntu-latest", "windows-latest", "macos-latest"]
+os = ["ubuntu-latest", "windows-latest"]
+free-threaded = ["3.14", "3.15"]
 
 [project.urls]
 Homepage = "https://github.com/bitranox/lib_gls_api"
@@ -66,11 +70,9 @@ dev = [
   "import-linter>=2.15",
   "pydantic>=2.14.4",
   "setuptools>=84.2.1",   # GHSA-xmj3-9gf7-h52w
-  "rtoml>=0.14.0",
   "certifi>=2026.11.20",  # PYSEC-2026-4320
-  # CVE-2026-112906/-112907/-112913/-112914/-112937/-112940, fixed in 4.2.1. filelock 4.2 needs
-  # Python 3.11, so the 3.10 fork keeps 4.1.0, the newest release that installs there.
-  "filelock>=4.3.3; python_version >= \"3.11\"",
+  # CVE-2026-112906/-112907/-112913/-112914/-112937/-112940, fixed in 4.2.1.
+  "filelock>=4.4.2",
 ]
 
 [project.scripts]
@@ -107,7 +109,7 @@ allow-direct-references = true
 
 [tool.ruff]
 line-length = 160
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = [
@@ -165,12 +167,12 @@ pythonpath = ["src"]
 markers = [
   "os_agnostic: test runs on every supported operating system",
   "os_windows: test exercises Windows-only behavior",
-  "os_macos: test exercises macOS-only behavior",
   "os_posix: test exercises behavior requiring POSIX semantics",
   "os_linux: test exercises Linux-only behavior",
   "local_only: test only runs in local development environments (skipped in CI)",
   "integration: tests requiring external resources (SMTP, databases, APIs); run via 'make testintegration'",
 ]
+filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]
 
 [tool.coverage.run]
 branch = true
@@ -225,13 +227,40 @@ src-path = "src"
 
 [tool.importlinter]
 root_package = "lib_gls_api"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "CLI depends on behaviors only"
+name = "Layers: the command line on top, the domain at the bottom"
 type = "layers"
 layers = [
-  "lib_gls_api.cli",
-  "lib_gls_api.behaviors",
+    "lib_gls_api.__main__",
+    "lib_gls_api.cli",
+    "lib_gls_api.typed_click",
+    "lib_gls_api.commands",
+    "lib_gls_api.composition",
+    "lib_gls_api.labels",
+    "lib_gls_api.client",
+    "lib_gls_api.builders",
+    "lib_gls_api.models",
+    "lib_gls_api.adapters | lib_gls_api.config",
+    "lib_gls_api.application",
+    "lib_gls_api.domain",
+    "lib_gls_api.__init__conf__",
+]
+
+[[tool.importlinter.contracts]]
+name = "The domain and the application layer import no third-party framework"
+type = "forbidden"
+source_modules = ["lib_gls_api.domain", "lib_gls_api.application"]
+forbidden_modules = [
+    "pydantic",
+    "pydantic_core",
+    "httpx2",
+    "lib_layered_config",
+    "rich_click",
+    "click",
+    "rich",
+    "lib_cli_exit_tools",
 ]
 
 [tool.pip-audit]
@@ -252,4 +281,4 @@ ignores = ["E003"]
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {lib-cli-exit-tools = false}
+exclude-newer-package = {lib-cli-exit-tools = false, lib-layered-config = false}

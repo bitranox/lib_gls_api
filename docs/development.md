@@ -1,5 +1,7 @@
 # Development
 
+[Back to the README](../README.md)
+
 The `Makefile` is a thin wrapper around [bmk](https://pypi.org/project/bmk/), the bitranox
 build/test/release runner. It does not contain project logic; it forwards each target to bmk.
 
@@ -21,8 +23,9 @@ You need `uv` and `make` on PATH; bmk bootstraps itself on first use.
 
 ## Common targets
 
-Trailing arguments are forwarded to bmk (`make test --verbose`). Run `make help` for the
-complete, authoritative list; the table below is the everyday subset.
+Options for bmk go through `ARGS=` (`make test ARGS=--human`): a bare `make test --human` is read by
+make itself, which refuses an option it does not know. Run `make help` for the complete,
+authoritative list; the table below is the everyday subset.
 
 | Target                | Aliases           | What it does                                            |
 |-----------------------|-------------------|---------------------------------------------------------|
@@ -39,7 +42,7 @@ complete, authoritative list; the table below is the everyday subset.
 | `commit`              | `c`               | Commit with a timestamped message.                      |
 | `push`                | `psh`, `p`        | Run tests, commit, and push.                            |
 | `release`             | `rel`, `r`        | Create a versioned release (tag + GitHub release).      |
-| `ship`                | `sh`              | Push, wait for CI, release, wait for release CI.        |
+| `ship`                | `sh`              | Gate, push, release; see [Releasing](#releasing).       |
 | `dependencies`        | `deps`, `d`       | Check and list project dependencies.                    |
 | `dependencies-update` |                   | Update dependencies to their latest versions.           |
 | `dev`                 |                   | Editable install with dev extras.                       |
@@ -49,10 +52,20 @@ complete, authoritative list; the table below is the everyday subset.
 
 ## What `make test` runs
 
-`make test` is the single local gate and mirrors CI: Ruff (lint + format check), Pyright in
-strict mode, import-linter (the CLI-depends-on-behaviors contract), Bandit, pip-audit, and
-Pytest with coverage (including the doctests in the source modules). It runs against the
-project `.venv`, which bmk syncs first, so the result matches what CI sees.
+`make test` is the single local gate, and the one a release rests on. It runs in stages:
+
+1. It raises outdated dependency floors in `pyproject.toml` and re-locks `uv.lock`, then formats
+   the code with Ruff and applies Ruff's fixes. These stages change the working tree; commit what
+   they changed.
+2. Then, side by side: Ruff (lint and format check), Pyright in strict mode, import-linter (the
+   layer contracts in `pyproject.toml`), Bandit, pip-audit, Pytest with coverage (including the
+   doctests in the source modules), ShellCheck and PSScriptAnalyzer where the project has shell or
+   PowerShell scripts, and a check that no `subprocess` or `asyncio` call passes an `env=` that drops
+   the caller's environment.
+3. Last, because `[tool.ci].os` lists a Windows runner, the test suite on a Windows host, when bmk
+   is configured with one.
+
+It runs against the project `.venv`, which bmk syncs first.
 
 ## Commit messages
 
@@ -70,29 +83,37 @@ message.
 ## Versioning and metadata
 
 - `pyproject.toml` `[project]` is the single source of truth for version and metadata.
-- `src/lib_gls_api/__init__conf__.py` holds static constants synced from
-  `pyproject.toml` by automation; `make test` regenerates them. Runtime code imports these
-  constants instead of querying `importlib.metadata`.
-- Bump only `pyproject.toml` and `CHANGELOG.md`; never hand-edit the version in code.
+- `src/lib_gls_api/__init__conf__.py` holds static constants. Its version line is synced from
+  `pyproject.toml` by `make bump-*`, `make commit` and `make push`; `make test` does not touch it.
+  Runtime code imports these constants instead of querying `importlib.metadata`.
+- Change the version only through `make bump-patch`, `make bump-minor` or `make bump-major`: they
+  write `pyproject.toml`, sync `__init__conf__.py`, re-lock `uv.lock` and turn the
+  `## [Unreleased]` heading of `CHANGELOG.md` into the release heading. Never hand-edit the
+  version.
 - The console command names live in `pyproject.toml` `[project.scripts]`.
 
 ## Releasing
 
-1. Bump the version (`make bump-patch` / `-minor` / `-major`) and update `CHANGELOG.md`.
-2. `make release` tags the commit and creates the GitHub release, or `make ship` pushes,
-   waits for CI to pass, then releases.
-3. CI publishes to PyPI from the tag. Publishing uses hybrid auth: the `PYPI_API_TOKEN`
-   secret when set, otherwise an OIDC Trusted Publisher.
+1. Write the release's entries under `## [Unreleased]` in `CHANGELOG.md` first: the bump turns
+   that heading into the release heading, so a bump over an empty block ships an empty release.
+2. Bump the version (`make bump-patch` / `-minor` / `-major`).
+3. `make release` tags the commit and creates the GitHub release, or `make ship` runs the local
+   gate, pushes and releases; it waits for GitHub CI only with `ARGS=--ci`, which starts a CI run
+   first.
+4. The release workflow publishes to PyPI from the tag through a PyPI Trusted Publisher (OIDC); no
+   API token is used, and the release run fails while a `PYPI_API_TOKEN` secret still exists.
 
 ## Continuous integration
 
 Workflows live under `.github/workflows/` and are managed by the shared
 `default_cicd_public` template. Do not edit them in this repo.
 
-- `default_cicd_public.yml` - lint, type-check and test across `ubuntu-latest`,
-  `macos-latest` and `windows-latest` and CPython 3.10 through 3.15, then build.
-- `default_release_public.yml` - on a `v*.*.*` tag, build and publish to PyPI.
-- `codeql.yml` - CodeQL security analysis.
+- `default_cicd_public.yml` - lint, type-check and test across `ubuntu-latest` and
+  `windows-latest` and CPython 3.11 through 3.15, then build. It runs nightly and when started by
+  hand (`workflow_dispatch`, or `make ship ARGS=--ci`); a push or a pull request starts no run.
+- `default_release_public.yml` - on a pushed tag matching `v*`, or when started by hand, build and
+  publish to PyPI.
+- `codeql.yml` - CodeQL security analysis, weekly and when started by hand.
 
 > `.github/` is off-limits for manual edits. Change CI by editing the `default_cicd_public`
 > template and redistributing it, never by editing this repo's `.github/`.

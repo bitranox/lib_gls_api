@@ -24,9 +24,9 @@ import sys
 #: Distribution name declared in ``pyproject.toml``.
 name = "lib_gls_api"
 #: Human-readable summary shown in CLI help output.
-title = "Template for backward compatible python libs with registered cli commands"
+title = "Typed Python client and command line for the GLS ShipIT REST API: shipments, labels, tracking, parcel shops, pickups"
 #: Current release version pulled from ``pyproject.toml`` by automation.
-version = "2.0.2"
+version = "0.1.0"
 #: Repository homepage presented to users.
 homepage = "https://github.com/bitranox/lib_gls_api"
 #: Author attribution surfaced in CLI output.

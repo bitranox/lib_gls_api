@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import runpy
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
-import rtoml
 from pydantic import BaseModel
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -109,7 +109,7 @@ def _load_pyproject() -> PyprojectToml:
     Returns:
         Validated PyprojectToml model instance.
     """
-    raw = rtoml.load(PYPROJECT_PATH)
+    raw = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
     return PyprojectToml.model_validate(raw)
 
 
@@ -163,8 +163,8 @@ def _load_init_conf_metadata(init_conf_path: Path) -> InitConfMetadata:
     if not fragments:
         raise AssertionError("No metadata assignments found in __init__conf__.py")
     metadata_text = "[metadata]\n" + "\n".join(fragments)
-    parsed = rtoml.loads(metadata_text)
-    # rtoml.loads returns a dict; we extract the "metadata" sub-dict and
+    parsed = tomllib.loads(metadata_text)
+    # tomllib.loads returns a dict; we extract the "metadata" sub-dict and
     # validate it into our typed model at the boundary.
     raw_metadata = parsed["metadata"]
     return InitConfMetadata.model_validate(raw_metadata)

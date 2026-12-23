@@ -1,5 +1,7 @@
 # Installation
 
+[Back to the README](../README.md)
+
 `lib_gls_api` is a normal PEP 621 package. Every method below registers two
 console commands on your PATH: `lib_gls_api` and `lib-gls-api`
 (both point at the same CLI).
@@ -10,15 +12,23 @@ follow.
 
 ## Requirements
 
-- Python 3.10 or newer.
-- Runtime dependencies (installed automatically): `rich-click` for the CLI,
-  `lib_cli_exit_tools>=2.3.4` for signal handling and exit codes, and `rtoml>=0.13`
-  for TOML parsing.
+- Python 3.11 to 3.15, on Linux or Windows; the free-threaded builds of 3.14 and 3.15 (3.14t,
+  3.15t) too.
+- Runtime dependencies (installed automatically): `httpx2` for HTTP, `pydantic` for the typed
+  models, `lib-layered-config` for the settings, `filelock` for the shared token cache,
+  `rich-click` and `lib_cli_exit_tools` for the command line, `rtoml` and `typing-extensions`.
+  `pyproject.toml` holds the minimum versions.
+
+## From PyPI or from GitHub
+
+Every command below installs the release from PyPI. To install the newest code from the GitHub
+repository instead, put `"lib_gls_api @ git+https://github.com/bitranox/lib_gls_api"` in
+place of `lib_gls_api` (for uvx: `--from "git+https://github.com/bitranox/lib_gls_api"`).
 
 ## Install uv (optional)
 
 ```bash
-# macOS / Linux
+# Linux
 curl -LsSf https://astral.sh/uv/install.sh | sh
 # or, with an existing Python
 python -m pip install uv
@@ -30,8 +40,6 @@ python -m pip install uv
 uv venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 uv pip install lib_gls_api
-# from GitHub instead of PyPI:
-uv pip install "git+https://github.com/bitranox/lib_gls_api"
 ```
 
 ## 2. As a persistent CLI tool (uv)
@@ -41,15 +49,12 @@ Installs into an isolated environment and puts the commands on your PATH:
 ```bash
 uv tool install lib_gls_api
 uv tool upgrade lib_gls_api
-# from GitHub:
-uv tool install --from "git+https://github.com/bitranox/lib_gls_api.git" lib-gls-api
 ```
 
 ## 3. Run once, without installing (uvx)
 
 ```bash
-uvx lib_gls_api info
-uvx --from "git+https://github.com/bitranox/lib_gls_api.git" lib_gls_api info
+uvx --from lib_gls_api lib_gls_api info
 ```
 
 ## 4. Plain pip
@@ -58,9 +63,7 @@ uvx --from "git+https://github.com/bitranox/lib_gls_api.git" lib_gls_api info
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install lib_gls_api
-# from GitHub:
-pip install "git+https://github.com/bitranox/lib_gls_api"
-# editable, with dev tooling, for working on the package itself:
+# editable, with dev tooling, for working on the package itself (from a clone):
 pip install -e ".[dev]"
 ```
 
@@ -92,9 +95,13 @@ pip install dist/lib_gls_api-*.whl
 This repository commits a `uv.lock`. It pins every package the project needs, transitive
 dependencies included, to an exact version and to the hashes of that version's files. The
 `exclude-newer` setting under `[tool.uv]` in `pyproject.toml` adds a cooldown: uv leaves any
-release younger than that out of the lock. CI installs from the lock, so a hijacked release that
-gets pulled again within the cooldown never reaches our builds, and a file whose hash does not
-match is refused.
+release younger than that out of the lock. Its `exclude-newer-package` table exempts two
+dependencies from it, `lib-layered-config` and `lib-cli-exit-tools`: they come from the same
+author as this package, which often needs a release of them younger than the cooldown. A CI run
+started by hand installs from the lock, so a hijacked release that gets pulled again within the
+cooldown never reaches it, and a file whose hash does not match is refused. The nightly CI run
+resolves afresh instead, with a cooldown of 2 days, to find out early whether the newest releases
+still work.
 
 That protection stays in this repository. The installable package declares only lower bounds
 (`>=`) for its dependencies, so a plain `pip install` takes the newest release of every transitive
@@ -105,15 +112,19 @@ To install the command line tool with a cooldown of your own (uv then skips any 
 than 7 days, transitive ones included), or to run the exact tree our CI tests:
 
 ```bash
-uv tool install --exclude-newer "7 days" lib_gls_api
+uv tool install --exclude-newer "7 days" --exclude-newer-package lib-gls-api=false --exclude-newer-package lib-layered-config=false --exclude-newer-package lib-cli-exit-tools=false lib_gls_api
 git clone https://github.com/bitranox/lib_gls_api.git && cd lib_gls_api && uv sync --locked && uv run lib_gls_api --help
 ```
 
 If you depend on lib_gls_api in your own project, give that project the same cooldown (7 days here, as
-an example) and commit the `uv.lock` that `uv add lib_gls_api` writes:
+an example) and commit the `uv.lock` that `uv add` writes:
 
 ```toml
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = { lib-gls-api = false, lib-layered-config = false, lib-cli-exit-tools = false }
 ```
 
+The first exemption lets a fresh lib_gls_api release in at once instead of a week later. The
+other two are the ones this repository makes: lib_gls_api can require a release of these two
+libraries that is younger than the cooldown, and without them uv finds no version that satisfies it.
