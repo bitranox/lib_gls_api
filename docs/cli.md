@@ -89,8 +89,8 @@ parcels exist, and warn on stderr:
 - `ship`: GLS named fewer parcels than you asked for.
 - Both: a label file was due, and none came or one cannot be read. From `ship` none is due for a
   pickup shipment, for `default_printers` and `named_printers`, and with `print_data` false.
-
-- Both, with `--overwrite`: files of an earlier run are still in the folder. Do not print them with the new ones.
+- Both, with `--overwrite`: files of an earlier run are still in the folder. Do not print them with
+  the new ones.
 
 They do not notice a smaller number of files, because one file may hold several labels.
 `data.unreadable_documents` and `data.unreadable_parcels` count what could not be read.

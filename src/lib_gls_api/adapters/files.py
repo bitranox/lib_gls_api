@@ -66,7 +66,8 @@ def atomic_create(target: Path, *, chunks: Iterable[bytes]) -> None:
     """Like :func:`atomic_write`, but never over an existing file, also one that appears meanwhile.
 
     The temporary file is published with a hard link, which fails when the target exists. A file
-    system without hard links gets the target created exclusively and copied into.
+    system without hard links gets the target created exclusively and copied into, so there a
+    power cut during the copy can leave an incomplete file under the target's name.
 
     Args:
         target: The file to create.

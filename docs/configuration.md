@@ -77,7 +77,8 @@ destination in its environment or in a configuration file.
 - Plain `http` is accepted only for a server on this machine.
 - `http.max_retries` applies to requests that change nothing, and to what is certain to have changed
   nothing: a connection that could not be made, and the token request. A request that may have created
-  or changed something is never sent again.
+  or changed something is never sent again. Nothing is repeated once a request has used up its full
+  time without a complete answer.
 - When GLS says with `Retry-After` how long to wait, a retry waits at least that long. If that is more
   than `http.backoff_cap`, the error is raised at once and the wait is yours to decide.
 - A request that changes something is sent only while more than half of `http.request_timeout` (or
