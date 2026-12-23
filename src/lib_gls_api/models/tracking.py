@@ -46,7 +46,7 @@ class TrackingEvent(AnswerModel):
 def _service_names(fields: dict[str, object]) -> list[str]:
     """Return the names of the parcel services, then of the shipment services."""
     elements = [*as_items(fields.get("Service")), *as_items(fields.get("ShipmentService"))]
-    names = [as_fields(inner).get("ServiceName") for element in elements for inner in as_fields(element).values()]
+    names = [as_fields(inner, "ServiceName").get("ServiceName") for element in elements for inner in as_fields(element).values()]
     return [name for name in names if isinstance(name, str)]
 
 
@@ -69,7 +69,7 @@ class ParcelDetails(AnswerModel):
     @model_validator(mode="before")
     @classmethod
     def _name_the_services(cls, value: object) -> object:
-        fields = as_fields(value)
+        fields = as_fields(value, "Service", "ShipmentService")
         if "Service" not in fields and "ShipmentService" not in fields:
             return value
         return {**fields, "service_names": _service_names(fields)}

@@ -541,7 +541,7 @@ def test_the_shops_of_a_country_are_read_one_by_one() -> None:
 
 
 def test_a_country_without_shops() -> None:
-    with running_server([answer({})]) as server, _client(server).open_parcel_shops("AT") as shops:
+    with running_server([answer({"ParcelShop": []})]) as server, _client(server).open_parcel_shops("AT") as shops:
         assert list(shops) == []
 
 

@@ -34,7 +34,7 @@ class PickupConfirmation(AnswerModel):
     @classmethod
     def _either_key(cls, value: object) -> object:
         # GLS documents both names for the confirmed date.
-        fields = as_fields(value)
+        fields = as_fields(value, "EstimatedPickUpDate", "PreferredPickUpDate")
         if fields.get("EstimatedPickUpDate") is None and fields.get("PreferredPickUpDate") is not None:
             return {**fields, "EstimatedPickUpDate": fields["PreferredPickUpDate"]}
         return value

@@ -77,6 +77,7 @@ __all__ = [
     "checked_text",
     "decoded_bytes",
     "known_or_text",
+    "model_fields",
     "plain_number",
     "read_answer",
     "read_value",
@@ -405,14 +406,34 @@ class AnswerModel(BaseModel):
     @classmethod
     def _keys_in_any_case(cls, value: object) -> object:
         """Give each key the spelling this model reads: GLS's samples and specification differ."""
-        if not isinstance(value, dict):
-            return value
-        known = _known_keys(cls)
-        found: dict[str, object] = {}
-        for key, item in cast("dict[str, object]", value).items():
-            name = key if key in known.values() else known.get(key.casefold(), key)
-            found.setdefault(name, item)
-        return found
+        return model_fields(cls, cast("dict[str, object]", value)) if isinstance(value, dict) else value
+
+
+def model_fields(model: type[BaseModel], fields: dict[str, object]) -> dict[str, object]:
+    """Return a JSON object with each key in the spelling ``model`` reads.
+
+    Args:
+        model: The model.
+        fields: The JSON object.
+
+    Returns:
+        A new object; the entries below an ``AliasPath`` are spelled for it too.
+    """
+    found = _spelled(fields, _known_keys(model))
+    for outer, inner in _known_paths(model).items():
+        if isinstance(found.get(outer), dict):
+            found[outer] = _spelled(cast("dict[str, object]", found[outer]), inner)
+    return found
+
+
+def _spelled(fields: dict[str, object], known: dict[str, str]) -> dict[str, object]:
+    """Return ``fields`` with the keys in ``known`` spelled as there; the documented spelling wins over another."""
+    found: dict[str, object] = {}
+    for key, item in fields.items():
+        name = known.get(key.casefold(), key)
+        if key == name or name not in found:
+            found[name] = item
+    return found
 
 
 @cache
@@ -423,6 +444,17 @@ def _known_keys(model: type[BaseModel]) -> dict[str, str]:
         for key in (*_alias_keys(field.validation_alias), name):
             keys.setdefault(key.casefold(), key)
     return keys
+
+
+@cache
+def _known_paths(model: type[BaseModel]) -> dict[str, dict[str, str]]:
+    """Return the keys ``model`` reads one level below another key, by that key."""
+    paths: dict[str, dict[str, str]] = {}
+    for field in model.model_fields.values():
+        if isinstance(field.validation_alias, AliasPath):
+            outer, inner = (str(part) for part in field.validation_alias.path)
+            paths.setdefault(outer, {})[inner.casefold()] = inner
+    return paths
 
 
 def _alias_keys(alias: str | AliasPath | AliasChoices | None) -> list[str]:
@@ -526,16 +558,23 @@ def _texts(value: object, info: ValidationInfo) -> list[str]:
 LenientTexts = Annotated[tuple[str, ...], BeforeValidator(_texts)]
 
 
-def as_fields(value: object) -> dict[str, object]:
+def as_fields(value: object, *names: str) -> dict[str, object]:
     """Return a JSON object, or an empty one for anything else.
+
+    A validator that looks at a key before the model does must name it here: GLS's letter case varies.
 
     Args:
         value: The JSON value.
+        *names: The keys to give this spelling.
 
     Returns:
         Its fields.
+
+    Examples:
+        >>> as_fields({"trackId": "A"}, "TrackID"), as_fields("text")
+        ({'TrackID': 'A'}, {})
     """
-    return cast("dict[str, object]", value) if isinstance(value, dict) else {}
+    return _spelled(cast("dict[str, object]", value), {name.casefold(): name for name in names}) if isinstance(value, dict) else {}
 
 
 def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = ()) -> _M:
@@ -583,9 +622,7 @@ def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
         raise AnswerFormatError([FieldProblem(field="<answer>", message="is not a JSON object")])
     if key is None:
         return read_value(kind, cast("object", value))
-    # GLS's samples and specification differ in the letter case of the outer key too.
-    found = cast("dict[str, object]", value)
-    inner = found.get(key, next((item for name, item in found.items() if name.casefold() == key.casefold()), None))
+    inner = as_fields(cast("object", value), key).get(key)
     if inner is None:
         raise AnswerFormatError([FieldProblem(field=key, message="is missing")])
     return read_value(kind, inner, at=(key,))

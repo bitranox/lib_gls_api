@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
 from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, ValidationError, computed_field, field_validator, model_validator
 
 from ..domain.enums import LabelFormat
-from ._base import AnswerModel, Lenient, LenientDate, LenientText, LenientTexts, Many, as_fields, as_items, decoded_bytes, known_or_text
+from ._base import AnswerModel, Lenient, LenientDate, LenientText, LenientTexts, Many, as_fields, as_items, decoded_bytes, known_or_text, model_fields
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -145,7 +145,7 @@ def _information(value: object) -> list[tuple[str, str]]:
             if len(pair) == 2 and all(isinstance(part, str) for part in pair):  # noqa: PLR2004 - a name and a value
                 found.append((str(pair[0]), str(pair[1])))
             continue
-        fields = as_fields(item)
+        fields = as_fields(item, "Name", "Value")
         if fields:
             found.append((_shown(fields.get("Name")), _shown(fields.get("Value"))))
     return found
@@ -194,11 +194,11 @@ class ParcelData(AnswerModel):
     @classmethod
     def _one_express_area(cls, value: Any) -> Any:
         """Fill the gaps of ``ExpressData`` from ``ExpressArea``."""
-        fields = as_fields(value)
-        area = as_fields(fields.get("ExpressArea"))
+        fields = as_fields(value, "ExpressArea", "ExpressData")
+        area = model_fields(ExpressData, as_fields(fields.get("ExpressArea")))
         if not area:
             return value
-        data = {key: item for key, item in as_fields(fields.get("ExpressData")).items() if item not in (None, "")}
+        data = {key: item for key, item in model_fields(ExpressData, as_fields(fields.get("ExpressData"))).items() if item not in (None, "")}
         return {**fields, "ExpressData": {**area, **data}}
 
     @field_validator("barcodes", "routing", "express", "partner_data", "italy", "benelux", mode="before")
@@ -245,7 +245,7 @@ class CreatedShipment(AnswerModel):
     @model_validator(mode="before")
     @classmethod
     def _leave_out_what_is_unreadable(cls, value: object) -> object:
-        fields = dict(as_fields(value))
+        fields = as_fields(value, "ParcelData", "PrintData")
         if not fields.keys() & {"ParcelData", "PrintData"}:
             return value  # from model_dump()
         parcels = as_items(fields.get("ParcelData"))

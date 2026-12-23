@@ -32,7 +32,7 @@ def test_single_bytes_are_enough() -> None:
     assert _rows(LIST[index : index + 1] for index in range(len(LIST))) == ROWS
 
 
-@pytest.mark.parametrize("text", [b"{}", b' { "Shop" : [ ] } ', b'{"Shop": null}', b'{"Other": [1]}'], ids=repr)
+@pytest.mark.parametrize("text", [b' { "Shop" : [ ] } ', b'{"Shop": null}', b'{"SHOP": []}'], ids=repr)
 def test_an_empty_list(text: bytes) -> None:
     assert _rows([text]) == []
 
@@ -72,6 +72,10 @@ def test_the_rows_before_a_cut_are_handed_out() -> None:
         b'{"Shop": [1]]',
         b"null",
         b'{"Shop": [1],}',
+        b"{}",
+        b'{"Other": [1]}',
+        b'{"Shop": "text"}',
+        b'{"Shop": false}',
     ],
     ids=repr,
 )

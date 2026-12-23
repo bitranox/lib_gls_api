@@ -8,11 +8,11 @@ each byte a fixed number of times, and gives the same rows wherever the pieces a
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..adapters.wire import read_json
 from ..domain.errors import FieldProblem
-from ._base import AnswerFormatError
+from ._base import AnswerFormatError, as_fields
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -38,7 +38,7 @@ class _RowScanner:
 
     def __init__(self, *, key: str, max_row_bytes: int) -> None:
         self._key = key
-        self._opens = re.compile(rb'(?<!\\)"' + re.escape(key.encode()) + rb'"\s*:\s*$')
+        self._opens = re.compile(rb'(?<!\\)"' + re.escape(key.encode()) + rb'"\s*:\s*$', re.IGNORECASE)
         self._most = max_row_bytes
         self._frame = bytearray()
         self._row = bytearray()
@@ -71,7 +71,7 @@ class _RowScanner:
         """Check that the text was complete.
 
         Raises:
-            AnswerFormatError: It ended early, or is no JSON object around the list.
+            AnswerFormatError: It ended early, or is no JSON object with the list in it.
         """
         if self._depth or self._in_text:
             raise _refused(f"ends early, after {self._count} complete entries", field=self._key)
@@ -81,6 +81,11 @@ class _RowScanner:
             frame = None
         if not isinstance(frame, dict):
             raise _refused("is not a JSON object")
+        fields = as_fields(cast("object", frame), self._key)
+        if self._key not in fields:
+            raise _refused("is missing", field=self._key)
+        if not self._count and fields[self._key] not in (None, []):
+            raise _refused("is not a list", field=self._key)
 
     def _keep(self, data: bytes) -> None:
         inside = self._in_list or self._in_single
@@ -160,7 +165,8 @@ class _RowScanner:
 def read_rows(pieces: Iterable[bytes], *, key: str, max_row_bytes: int) -> Iterator[bytes]:
     """Yield the JSON text of each entry of the list under ``key``.
 
-    An absent or null list has no entries. A list that ends early raises after the entries before
+    The key is found in any letter case. A null list has no entries; without the key the text is no
+    such list. A list that ends early raises after the entries before
     the cut, so a reader never takes it for a complete one.
 
     Args:

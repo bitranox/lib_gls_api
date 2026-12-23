@@ -107,8 +107,8 @@ def _clock_time(milliseconds: int) -> time:
 
 
 def _spans(value: object) -> Iterator[object]:
-    for item in (row for block in as_items(value) for row in as_items(as_fields(block).get("OpeningHours", block))):
-        fields = as_fields(item)
+    for item in (row for block in as_items(value) for row in as_items(as_fields(block, "OpeningHours").get("OpeningHours", block))):
+        fields = as_fields(item, "From", "To")
         if isinstance(item, TimeSpan) or "start" in fields:  # from a model or its dump
             yield item
             continue

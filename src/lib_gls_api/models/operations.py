@@ -115,10 +115,10 @@ class AllowedServices(AnswerModel):
     @model_validator(mode="before")
     @classmethod
     def _split(cls, value: object) -> object:
-        fields = as_fields(value)
+        fields = as_fields(value, "AllowedServices")
         if "AllowedServices" not in fields:
             return value
-        rows = [as_fields(item) for item in as_items(fields["AllowedServices"])]
+        rows = [as_fields(item, "ProductName", "ServiceName") for item in as_items(fields["AllowedServices"])]
         return {
             "products": [row["ProductName"] for row in rows if isinstance(row.get("ProductName"), str)],
             "services": [row["ServiceName"] for row in rows if isinstance(row.get("ServiceName"), str)],
