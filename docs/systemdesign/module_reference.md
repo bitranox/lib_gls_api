@@ -19,6 +19,7 @@ Ports and adapters. An inner layer never imports an outer one; `import-linter` c
 | `adapters`, `config` | HTTP, authentication, files, layered configuration                 |
 | `application`        | what an operation is (`OperationSpec`), retry rules, ports         |
 | `domain`             | errors, enumerations, text rules; none of the runtime dependencies |
+| `__init__conf__`     | name, version and the other package metadata                       |
 
 `builders`, `cancellation` and `shop_stream` are side by side: none imports another. The list is
 complete: a new module fails the check until it has a place. Three more contracts keep the runtime

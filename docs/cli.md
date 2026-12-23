@@ -35,14 +35,23 @@ another set of configuration files: see [configuration.md](configuration.md#wher
 }
 ```
 
-Optional beside `shipment`: `printing`, `custom_content`, `return_options`. Choices between kinds
-are written with a `kind` field.
+Optional beside `shipment`: `printing`, `custom_content`, `return_options`. A service and `printing`
+say with a `kind` field which one they are; [shipments.md](shipments.md#fixed-values) lists the
+kinds and their fields.
 
 ## For scripts
 
-Exit codes: `0` done or yes, `1` the call worked and the answer is no (not valid, not cancelled,
-nothing found), `2` an error. When `track` or `pod` finds nothing, stderr says why that can be:
-it does not prove that there is no such parcel.
+Exit codes: `0` done or yes, `1` the call worked and the answer is no, `2` an error. The answer is no
+when:
+
+- `validate`: GLS calls the shipment not valid, or lists an issue;
+- `cancel`: a parcel is neither cancelled nor about to be;
+- `update-weight`: GLS holds another weight than the one given. It ignores a change below 0.2 kg;
+- `pod`: there is no proof, or the parcel is not delivered yet;
+- `track`, `allowed-services` and `parcelshops`: nothing was found.
+
+When `track` or `pod` finds nothing, stderr says why that can be: it does not prove that there is no
+such parcel.
 
 Ctrl-C ends with `130` and the line `Aborted (SIGINT).` on stderr, without JSON. During a command
 that changes something, the lines before it say what may have happened and name your references.
@@ -54,10 +63,13 @@ With `--json` one ASCII JSON object is printed:
 ```
 
 `error` can also hold `operation`, `status`, `code` and `field`. Read `error.outcome` before
-repeating a command that changes something: see [errors.md](errors.md). A command that changes
-nothing has no `outcome` once its request may have left; it can always be repeated. `cancel` with several
-parcels has one outcome for all: `unknown` if one is unknown, else `completed` if one was
-cancelled; `data.parcels` and `data.failed` name each parcel, and `error.message` counts them.
+repeating a command that changes something: see [errors.md](errors.md). A usage error (`type` is
+`UsageError`) has no `outcome`: nothing was sent. A command that changes nothing has no `outcome`
+once its request may have left; it can always be repeated.
+
+`cancel` with several parcels has one outcome for all: `unknown` if one is unknown, else `completed`
+if one was cancelled or its answer could not be read, else `refused` if GLS refused one, else
+`not_sent`. `data.parcels` and `data.failed` name each parcel, and `error.message` counts them.
 
 Label bytes are never in the output; `data.files` names the saved files. When a file cannot be
 saved, such as on a full disk, `ship` and `reprint` keep the others and end with `2` and the outcome

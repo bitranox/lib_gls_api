@@ -69,7 +69,7 @@ def cancel_each(track_ids: Sequence[str], cancel: Callable[[str, SendRecord], Ca
     """Cancel the parcels one after the other.
 
     A failure that concerns one parcel does not stop the others. One that would hit them all does:
-    no access, GLS too busy or in maintenance, no connection, or no answer in time.
+    no access, a wrong path, GLS too busy or in maintenance, no connection, or no answer in time.
 
     Args:
         track_ids: The parcels, each one once.

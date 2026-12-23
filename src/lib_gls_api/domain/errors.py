@@ -180,15 +180,17 @@ class GlsError(Exception):
     """The base of every error of this library.
 
     Attributes:
-        outcome: What is known about a write after this error; None for an operation that
-            changes nothing at GLS.
+        outcome: What is known about a write after this error. For an operation that changes
+            nothing at GLS it is None, or ``NOT_SENT`` when the library refuses a value or the
+            configuration.
     """
 
     def __init__(self, message: str, *, outcome: Outcome | None = None) -> None:
         """Create the error.
 
         Args:
-            message: The message; it holds no personal data and no secret.
+            message: The message; it holds no secret, and no personal data unless a reference of
+                the caller does.
             outcome: What is known about a write, or None.
         """
         super().__init__(message)
@@ -431,7 +433,8 @@ class OutcomeUnknownError(GlsError):
     """It is not known whether GLS carried the write out. Do not simply repeat it.
 
     A second create is a second paid parcel. The library decides nothing here: a person or the
-    calling program must, for example after looking the references up.
+    calling program must, for example after looking the references up. Finding nothing does not
+    prove that nothing was made.
 
     Attributes:
         operation: The operation that was called.

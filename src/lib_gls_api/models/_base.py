@@ -295,7 +295,7 @@ RequestDate = Annotated[date, BeforeValidator(_day)]
 
 
 def _decimal(value: object) -> Decimal:
-    """Return a positive number that keeps every digit; a float is read through its shortest text."""
+    """Return a positive number that keeps every digit; a float is rounded to 10 decimals first."""
     if isinstance(value, float) and math.isfinite(value) and value < _LARGEST_NUMBER:
         value = plain_number(value)
     if isinstance(value, str) and _DECIMAL_TEXT.fullmatch(value):
@@ -332,7 +332,7 @@ Count = Annotated[int, Field(strict=True, ge=1, le=999_999)]
 Flag = Annotated[bool, Field(strict=True)]
 
 
-#: A weight in kilograms; a float is read through its shortest text form.
+#: A weight in kilograms; a float is rounded to 10 decimals first, so 0.1 + 0.2 is 0.3.
 WeightInput = Decimal | float | str
 
 

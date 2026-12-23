@@ -23,8 +23,8 @@ with create_client(load_settings()) as gls:
 ```
 
 Other operations: `reprint_parcel(identifier)` (cancels the old label
-and makes a new one), `update_parcel_weight(identifier, weight=...)`,
-`allowed_services(source, destination)` and `end_of_day(day)`.
+and makes a new one), `update_parcel_weight(identifier, weight=...)` (returns the weight GLS holds
+afterwards; GLS ignores a change below 0.2 kg), `allowed_services(source, destination)` and `end_of_day(day)`.
 
 ## Cancelling
 
@@ -41,8 +41,9 @@ with create_client(load_settings()) as gls:
         print(done.parcels, done.failed)  # already scanned, or a request that failed
 ```
 
-A parcel GLS refuses does not stop the others. A failure that would hit them all does: no access,
-GLS too busy or in maintenance, no connection, or no answer in time. The parcels not tried are in
+A parcel GLS refuses does not stop the others. A failure that would hit them all does: no access, a
+wrong `base_url` or `path_prefix`, GLS too busy or in maintenance, no connection, or no answer in
+time. The parcels not tried are in
 `done.failed` with `tried=False` and the outcome `not_sent`. Given what `create_shipment`
 returned, `cancel_shipment` also cancels the second parcel of an exchange (`exchange_track_id`);
 in a list of TrackIDs, name it yourself. If Ctrl-C ends the call, one log line says which parcels

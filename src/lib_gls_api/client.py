@@ -169,7 +169,7 @@ class GlsClient:
         """Cancel every parcel of a shipment.
 
         GLS cancels one parcel per request. A parcel that GLS refuses does not stop the others; a
-        failure that would hit them all does, such as no access or no connection. The parcels not
+        failure that would hit them all does, such as no access, a wrong path or no connection. The parcels not
         tried then are in ``failed`` too, with ``tried=False``. A TrackID given twice is sent once.
 
         Args:
@@ -225,7 +225,10 @@ class GlsClient:
         )
 
     def update_parcel_weight(self, parcel: ParcelIdentifier, *, weight: WeightInput) -> Decimal:
-        """Set the weight of a parcel and return the weight GLS now holds."""
+        """Set the weight of a parcel and return the weight GLS now holds.
+
+        GLS ignores a change below 0.2 kg; the weight returned is then the old one.
+        """
         checked = _checked(api.UPDATE_PARCEL_WEIGHT, _WEIGHT, weight, name="weight")
         body = parcel.wire() | {"Weight": wire_value(checked)}
         request = api.OperationRequest(api.UPDATE_PARCEL_WEIGHT, body=to_json_bytes(body), references=parcel.references)

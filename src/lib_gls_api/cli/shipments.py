@@ -69,7 +69,10 @@ def ship(ctx: click.Context, *, request: BinaryIO, directory: str, as_json: bool
 @json_option
 @click.pass_context
 def validate(ctx: click.Context, *, request: BinaryIO, as_json: bool) -> None:
-    """Ask GLS what is wrong with the shipment of a JSON REQUEST; nothing is created."""
+    """Ask GLS what is wrong with the shipment of a JSON REQUEST; nothing is created.
+
+    Ends with 1 when GLS calls it not valid or lists an issue.
+    """
 
     def work() -> Result:
         asked = read_request(request, operation="validate")
@@ -105,7 +108,7 @@ def cancel(ctx: click.Context, *, track_ids: tuple[str, ...], as_json: bool) -> 
 @_OVERWRITE
 @option("--created-on", default=None, metavar="DATE", help="The day the parcel was created, YYYY-MM-DD")
 @option("--format", "label_format", default=None, metavar="F", help="Label format, such as PDF, PNG or ZEBRA")
-@option("--template", default=None, metavar="T", help="Label template, such as ZPL_200")
+@option("--template", default=None, metavar="T", help="Label template, such as ZPL_200; needs --format")
 @json_option
 @click.pass_context
 def reprint(ctx: click.Context, *, directory: str, as_json: bool, **given: str | None) -> None:
@@ -133,7 +136,10 @@ def reprint(ctx: click.Context, *, directory: str, as_json: bool, **given: str |
 @json_option
 @click.pass_context
 def update_weight(ctx: click.Context, *, weight: str, as_json: bool, **given: str | None) -> None:
-    """Set the weight of a parcel."""
+    """Set the weight of a parcel.
+
+    Ends with 1 when GLS holds another weight afterwards: it ignores a change below 0.2 kg.
+    """
 
     def work() -> Result:
         parcel = _named(given)

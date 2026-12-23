@@ -70,7 +70,8 @@ save_labels(created, "labels")
 
 If the connection breaks at the wrong moment, nobody can tell whether GLS made the parcel. The
 library then raises `OutcomeUnknownError` and does not send again. Give every shipment a reference
-of its own and store it before the call, and read
+of its own (without personal data, because references are logged when a write fails) and store it
+before the call, and read
 [what to do then](https://github.com/bitranox/lib_gls_api/blob/main/docs/errors.md#after-an-unknown-outcome):
 that GLS finds no such parcel does not prove that there is none.
 

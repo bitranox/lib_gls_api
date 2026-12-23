@@ -2,9 +2,9 @@
 
 Purpose
 -------
-Expose the current project metadata as simple constants. These values are kept
-in sync with ``pyproject.toml`` by development automation (tests, push
-pipelines), so runtime code does not query packaging metadata.
+Expose the current project metadata as simple constants. The version is kept in
+sync with ``pyproject.toml`` by ``make bump-*``, ``make commit`` and ``make push``
+(not by ``make test``), so runtime code does not query packaging metadata.
 
 Contents
 --------
@@ -13,7 +13,7 @@ Contents
 
 System Role
 -----------
-Lives in the adapters/platform layer; CLI transports import these constants to
+The lowest layer: it imports nothing of the package. The CLI imports these constants to
 present authoritative project information without invoking packaging APIs.
 """
 

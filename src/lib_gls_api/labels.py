@@ -52,7 +52,8 @@ def save_labels(created: CreatedShipment, directory: str | Path, *, stem: str | 
     Raises:
         ValueError: ``stem`` is no plain name.
         FileExistsError: A target exists and ``overwrite`` is false; nothing was written.
-        OSError: A file cannot be written.
+        OSError: A file cannot be written. The files already made are removed again; with
+            ``overwrite`` they stay.
     """
     if stem is not None and _STEM.fullmatch(stem) is None:
         raise ValueError("stem must be 1 to 100 letters, digits, '_' or '-'")

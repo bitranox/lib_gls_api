@@ -3,9 +3,10 @@
 :func:`get_config` reads every layer (the bundled defaults, then app, host, user, ``.env`` and
 environment); :func:`load_settings` turns the ``[gls]`` section into a :class:`GlsSettings`.
 
-``.env`` is searched upward from the working directory, and ``base_url`` and ``token_url`` say
-where the credentials go: whoever can write a ``.env`` above the working directory can redirect
-them. A service should set both in its environment, which outranks ``.env``.
+``.env`` is searched upward from the working directory, so any folder above can hold one. The keys
+that decide where the credentials go and whose certificate is trusted there (``base_url``,
+``path_prefix``, ``token_url``, ``ca_file``) are taken from a ``.env`` only when it also holds the
+secret itself; otherwise the settings are refused.
 """
 
 from __future__ import annotations
@@ -275,7 +276,9 @@ class GlsSettings(_Section):
     http: HttpSettings = HttpSettings()
 
     def missing(self) -> tuple[FieldProblem, ...]:
-        """Return every key a client needs and does not have, all at once.
+        """Return every key a client cannot be built without and does not have, all at once.
+
+        ``contact_id`` is not among them: only some calls need it, and each can name another.
 
         Examples:
             >>> [problem.field for problem in GlsSettings().missing()]

@@ -33,14 +33,14 @@ A profile without files is no error: its keys are just not set.
 
 ## Required
 
-| Key                                                               | Meaning                                                     |
-|-------------------------------------------------------------------|-------------------------------------------------------------|
-| `base_url`                                                        | scheme and host GLS gave you                                |
-| `path_prefix`                                                     | path before every operation, `/` for none                   |
-| `auth`                                                            | `basic` or `oauth2`                                         |
-| `username`, `password` or `password_file`                         | for `basic`                                                 |
-| `client_id`, `client_secret` or `client_secret_file`, `token_url` | for `oauth2`                                                |
-| `contact_id`                                                      | needed to create or validate shipments and to order pickups |
+| Key                                                               | Meaning                                                                                     |
+|-------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| `base_url`                                                        | scheme and host GLS gave you                                                                |
+| `path_prefix`                                                     | path before every operation, `/` for none                                                   |
+| `auth`                                                            | `basic` or `oauth2`                                                                         |
+| `username`, `password` or `password_file`                         | for `basic`                                                                                 |
+| `client_id`, `client_secret` or `client_secret_file`, `token_url` | for `oauth2`                                                                                |
+| `contact_id`                                                      | needed to create or validate shipments and to order pickups; `missing()` does not report it |
 
 A `*_file` key names a file that holds the secret and nothing else, by its absolute path. Prefer
 it to an inline secret.
@@ -69,7 +69,7 @@ destination in its environment or in a configuration file.
 from lib_gls_api import create_client, load_settings
 
 settings = load_settings()  # every layer
-problems = settings.missing()  # every key a client needs and does not have
+problems = settings.missing()  # every key a client cannot be built without; not contact_id
 client = create_client(settings)
 ```
 

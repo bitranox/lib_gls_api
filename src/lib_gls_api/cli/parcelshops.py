@@ -128,7 +128,7 @@ def address(ctx: click.Context, *, as_json: bool, **given: object) -> None:
 @json_option
 @click.pass_context
 def near(ctx: click.Context, *, as_json: bool, **given: object) -> None:
-    """Show the parcel shops near a point."""
+    """Show the parcel shops near a point; without --distance those within 30 km."""
 
     def work() -> Result:
         given["distance_km"] = given["distance_km"] if given["distance_km"] is not None else 30

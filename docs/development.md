@@ -109,7 +109,8 @@ Workflows live under `.github/workflows/` and are managed by the shared
 `default_cicd_public` template. Do not edit them in this repo.
 
 - `default_cicd_public.yml` - lint, type-check and test across `ubuntu-latest` and
-  `windows-latest` and CPython 3.11 through 3.15, then build. It runs nightly and when started by
+  `windows-latest`, CPython 3.11 through 3.15 and the free-threaded builds of 3.14 and 3.15, then
+  build. It runs nightly and when started by
   hand (`workflow_dispatch`, or `make ship ARGS=--ci`); a push or a pull request starts no run.
 - `default_release_public.yml` - on a pushed tag matching `v*`, or when started by hand, build and
   publish to PyPI.

@@ -7,8 +7,10 @@
 # LIB_GLS_API___GLS__<KEY>. For a key whose default is empty, an empty string means "not set";
 # every other key refuses it.
 #
-# base_url and token_url decide where your credentials are sent, and .env is searched upward from
-# the working directory. A service should set both in its environment, which outranks .env.
+# base_url, path_prefix, token_url and ca_file decide where your credentials are sent and whose
+# certificate is trusted there, and .env is searched upward from the working directory. A .env may
+# set them only when it also holds the secret itself (password or client_secret). A service should
+# set them in its environment or in a configuration file.
 
 [gls]
 # Scheme and host GLS gave you with the credentials: https://host or https://host:port. Plain
@@ -44,7 +46,8 @@ token_auth = "basic"
 scope = ""
 
 # How long a token is used when the answer names no lifetime, and how long before its end it is
-# replaced (after half its life when that is shorter). Seconds.
+# replaced (after half its life when that is shorter). Seconds: token_lifetime above 0,
+# refresh_margin 0 or more, both at most 2147483.
 token_lifetime = 300
 refresh_margin = 60
 
@@ -55,7 +58,8 @@ contact_id = ""
 # The name of the sending software, which GLS wants with every shipment. 1 to 40 characters.
 middleware = "lib_gls_api"
 
-# The person or workstation that creates parcels; used for a shipment that names none.
+# The person or workstation that creates parcels; used for a shipment that names none. At most 40
+# characters.
 identifier = ""
 
 # The name of the person or system behind the requests. GLS logs it when personal data is created
@@ -76,7 +80,8 @@ template = "NONE"
 
 [gls.http]
 # Limits in seconds: opening a connection, one attempt, one token request, one attempt to download
-# the shop list of a country, and one whole call with its waits and retries.
+# the shop list of a country, and one whole call with its waits and retries. Each above 0 and at
+# most 2147483.
 connect_timeout = 10
 request_timeout = 60
 token_timeout = 15
@@ -89,11 +94,13 @@ call_timeout = 600
 max_retries = 4
 
 # The waits between attempts: they start near backoff_base seconds, double, and stay below
-# backoff_cap. A longer Retry-After from GLS is cut to backoff_cap.
+# backoff_cap. A longer Retry-After from GLS is cut to backoff_cap. Both above 0 and at most 2147483;
+# backoff_base must not exceed backoff_cap.
 backoff_base = 1
 backoff_cap = 30
 
-# Size limits in bytes: a normal answer, the shop list of a country, one shop in that list.
+# Size limits in bytes: a normal answer (1024 to 1073741824), the shop list of a country and one shop
+# in that list (each 1024 to 4294967296). max_shop_bytes must not exceed max_shop_list_bytes.
 max_answer_bytes = 67108864
 max_shop_list_bytes = 268435456
 max_shop_bytes = 1048576
