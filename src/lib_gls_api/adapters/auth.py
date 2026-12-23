@@ -29,10 +29,10 @@ if TYPE_CHECKING:
     from ..domain.credentials import BasicCredentials, OAuthCredentials
     from ..domain.errors import GlsError
 
-__all__ = ["TOKEN_REQUEST", "BasicAuthenticator", "OAuthAuthenticator", "TokenEndpoint"]
+__all__ = ["OPERATION_NAME", "BasicAuthenticator", "OAuthAuthenticator", "TokenEndpoint"]
 
 #: The operation named in the error of a failed token request.
-TOKEN_REQUEST = "token_request"  # noqa: S105 - a name for messages, no secret
+OPERATION_NAME = "token_request"
 
 _MAX_TOKEN_ANSWER_BYTES = 64 * 1024
 _TOKEN = re.compile(r"[\x21-\x7e]+")
@@ -158,7 +158,7 @@ class OAuthAuthenticator:
             wait = self._retry.wait(retry)
             if not isinstance(found, (NetworkError, ServerError, ThrottledError)) or not self._may_wait(wait, retry=retry):
                 raise found
-            _logger.warning("%s: %s; trying again in %.1f seconds", TOKEN_REQUEST, type(found).__name__, wait)
+            _logger.warning("%s: %s; trying again in %.1f seconds", OPERATION_NAME, type(found).__name__, wait)
             self._clock.sleep(wait)
 
     def _may_wait(self, wait: float, *, retry: int) -> bool:
@@ -169,7 +169,7 @@ class OAuthAuthenticator:
         budget = active_budget()
         timeout = self._endpoint.timeout if budget is None else min(self._endpoint.timeout, budget.remaining())
         if timeout <= 0:
-            return RequestTimeoutError(TOKEN_REQUEST, seconds=self._endpoint.timeout)
+            return RequestTimeoutError(OPERATION_NAME, seconds=self._endpoint.timeout)
         try:
             answer = self._sender.send(self._request, limits=ExchangeLimits(timeout=timeout, max_bytes=_MAX_TOKEN_ANSWER_BYTES))
         except ExchangeFailedError as exc:
@@ -186,7 +186,7 @@ class OAuthAuthenticator:
         elif kind is not None and (not isinstance(kind, str) or kind.lower() != "bearer"):
             problem = "the token is not of type Bearer"
         if problem is not None:
-            raise AuthenticationError(TOKEN_REQUEST, refusal=Refusal(status=answer.status), detail=problem)
+            raise AuthenticationError(OPERATION_NAME, refusal=Refusal(status=answer.status), detail=problem)
         lifetime = _seconds(fields.get("expires_in")) or self._endpoint.lifetime
         return AccessToken(value=cast("str", value), renew_at=started + lifetime - min(self._endpoint.margin, lifetime / 2))
 
@@ -210,10 +210,10 @@ def _token_request(credentials: OAuthCredentials, *, endpoint: TokenEndpoint) ->
 
 def _no_answer(failure: ExchangeFailedError, *, timeout: float) -> GlsError:
     if failure.kind is FailureKind.DEADLINE:
-        return RequestTimeoutError(TOKEN_REQUEST, seconds=timeout)
+        return RequestTimeoutError(OPERATION_NAME, seconds=timeout)
     if failure.kind is FailureKind.OVERSIZED:
-        return AuthenticationError(TOKEN_REQUEST, refusal=Refusal(status=200), detail=failure.reason)
-    return NetworkError(TOKEN_REQUEST, reason=failure.reason)
+        return AuthenticationError(OPERATION_NAME, refusal=Refusal(status=200), detail=failure.reason)
+    return NetworkError(OPERATION_NAME, reason=failure.reason)
 
 
 def _refusal(answer: RawResponse) -> GlsError:
@@ -222,10 +222,10 @@ def _refusal(answer: RawResponse) -> GlsError:
     code = word if isinstance(word, str) and _ERROR_WORD.fullmatch(word) else None
     refusal = Refusal(status=answer.status, code=code)
     if answer.status == _THROTTLED:
-        return ThrottledError(TOKEN_REQUEST, refusal=refusal)
+        return ThrottledError(OPERATION_NAME, refusal=refusal)
     if answer.status in _PASSING:
-        return ServerError(TOKEN_REQUEST, refusal=refusal)
-    return AuthenticationError(TOKEN_REQUEST, refusal=refusal)
+        return ServerError(OPERATION_NAME, refusal=refusal)
+    return AuthenticationError(OPERATION_NAME, refusal=refusal)
 
 
 def _fields(body: bytes) -> dict[str, object]:

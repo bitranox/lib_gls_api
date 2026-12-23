@@ -8,7 +8,7 @@ dependencies = [
     "lib_cli_exit_tools>=2.5.0",
     "rich-click>=1.9.9",
     "httpx2>=2.18.1",
-    "lib-layered-config>=9.2.0",
+    "lib-layered-config>=9.2.1",
     "pydantic>=2.14.4",
 ]
 license = { text = "MIT" }
@@ -49,8 +49,8 @@ Issues = "https://github.com/bitranox/lib_gls_api/issues"
 dev = [
   "pytest>=9.2.0",
   "pytest-cov>=7.1.0",
-  "pytest-xdist>=3.8.0",
-  "ruff>=0.17.6",
+  "pytest-xdist>=3.9.0",
+  "ruff>=0.17.7",
   "pyright[nodejs]>=1.1.414",
   "bandit>=1.9.4",
   "build>=1.6.1",
@@ -67,12 +67,12 @@ dev = [
   "click>=8.5.1",         # CVE-2026-7246
   "pip-audit>=2.10.1",
   "textual>=8.2.8",
-  "import-linter>=2.15",
+  "import-linter>=2.17",
   "pydantic>=2.14.4",
   "setuptools>=84.2.1",   # GHSA-xmj3-9gf7-h52w
   "certifi>=2026.11.20",  # PYSEC-2026-4320
   # CVE-2026-112906/-112907/-112913/-112914/-112937/-112940, fixed in 4.2.1.
-  "filelock>=4.4.2",
+  "filelock>=4.6.1",
 ]
 
 [project.scripts]
