@@ -245,3 +245,43 @@ def test_without_json_an_error_is_one_line_on_stderr(capsys: pytest.CaptureFixtu
     assert captured.out == ""
     assert captured.err.startswith("error: cancel_parcel: ")
     assert "Traceback" not in captured.err
+
+
+def test_a_failure_after_the_answer_never_reads_as_not_sent(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("lib_gls_api.commands.labels.save_labels", _cannot_save)
+    with running_server([answer(CREATED)]) as server:
+        code = _run(server, "ship", _request(tmp_path), "--out", str(tmp_path), "--json")
+
+    found = _envelope(capsys)
+    assert (code, found["error"]["outcome"]) == (2, "completed")
+    assert found["data"]["parcels"][0]["track_id"] == "ABCD1234"
+    assert "reprint --track-id ABCD1234" in found["error"]["message"]
+
+
+def _cannot_save(*_: object, **__: object) -> tuple[Path, ...]:
+    raise ValueError("boom")
+
+
+@pytest.mark.parametrize(
+    ("argv", "field"),
+    [
+        (("end-of-day", "2027-13-01", "--yes"), "day"),
+        (("allowed-services", "--from", "AUSTRIA-Marker:1010", "--to", "DE:10115"), "country_code"),
+        (("track", "--from", "yesterday-Marker", "--to", "2027-01-04"), "day"),
+        (("parcelshops", "near", "--latitude", "480", "--longitude", "16"), "latitude"),
+    ],
+)
+def test_a_bad_value_names_the_field_and_is_not_repeated(argv: tuple[str, ...], field: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with running_server([]) as server:
+        assert _run(server, *argv, "--json") == 2
+
+    error = _envelope(capsys)["error"]
+    assert (server.requests, error["outcome"]) == ([], "not_sent")
+    assert field in error["message"]
+    assert "Marker" not in error["message"]
+    assert "validation error" not in error["message"]
+
+
+def test_tracking_accepts_days_in_the_past() -> None:
+    with running_server([answer({"UnitItems": []})]) as server:
+        assert _run(server, "track", "--from", "2020-01-01", "--to", "2020-01-02") == 1

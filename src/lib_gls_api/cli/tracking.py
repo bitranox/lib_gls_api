@@ -8,10 +8,9 @@ import rich_click as click
 
 from ..domain.errors import NotFoundError, WrongParcelStatusError
 from ..labels import save_document
-from ..models.pickups import PickupOrder
 from ..typed_click import option
 from .identifiers import identifier, identifier_options
-from .runner import COMMAND, Result, client_of, json_option, run
+from .runner import COMMAND, Result, client_of, day_of, json_option, run
 
 __all__ = ["COMMANDS"]
 
@@ -37,9 +36,9 @@ def track(ctx: click.Context, *, date_from: str | None, date_to: str | None, as_
                     return Result(client.parcel_details(parcel).model_dump(mode="json"))
                 except NotFoundError:
                     return Result(no=True)
-        days = [PickupOrder.model_validate({"preferred_date": day, "parcels": 1}).preferred_date for day in (date_from, date_to)]
+        first, last = day_of(date_from), day_of(date_to or "")
         with client_of(ctx) as client:
-            found = client.find_parcels(date_from=days[0], date_to=days[1], parcel=parcel)
+            found = client.find_parcels(date_from=first, date_to=last, parcel=parcel)
         return Result([item.model_dump(mode="json") for item in found], no=not found)
 
     run(ctx, work, as_json=as_json)

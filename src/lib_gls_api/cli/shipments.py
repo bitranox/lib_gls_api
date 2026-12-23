@@ -15,7 +15,7 @@ from ..models.pickups import PickupOrder
 from ..models.shipments import ReturnLabels
 from ..typed_click import argument, option
 from .identifiers import identifier, identifier_options
-from .runner import COMMAND, Result, client_of, json_option, run
+from .runner import COMMAND, Result, client_of, day_of, json_option, run
 
 if TYPE_CHECKING:
     from typing import BinaryIO
@@ -111,12 +111,12 @@ def reprint(ctx: click.Context, *, directory: str, as_json: bool, **given: str |
         stem, overwrite = given.pop("stem"), bool(given.pop("overwrite"))
         created_on, label_format, template = given.pop("created_on"), given.pop("label_format"), given.pop("template")
         parcel = _named(given)
+        day = None if created_on is None else day_of(created_on)
         if template is not None and label_format is None:
             raise click.UsageError("--template needs --format")
         printing = None if label_format is None else ReturnLabels.of(label_format, template=template or "NONE")
         target = LabelTarget(directory, stem=stem, overwrite=overwrite, operation="reprint")
         with client_of(ctx) as client:
-            day = None if created_on is None else PickupOrder.model_validate({"preferred_date": created_on, "parcels": 1}).preferred_date
             return Result(target.keep(lambda: client.reprint_parcel(parcel, created_on=day, printing=printing)))
 
     run(ctx, work, as_json=as_json)
@@ -175,7 +175,7 @@ def end_of_day(ctx: click.Context, *, day: str, yes: bool, as_json: bool) -> Non
     def work() -> Result:
         if not yes:
             raise click.UsageError("this closes the day for every shipper this login can use and cannot be undone; pass --yes")
-        closed = PickupOrder.model_validate({"preferred_date": day, "parcels": 1}).preferred_date
+        closed = day_of(day)
         with client_of(ctx) as client:
             return Result(client.end_of_day(closed).model_dump(mode="json"))
 

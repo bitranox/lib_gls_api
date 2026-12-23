@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..domain.errors import FieldProblem, RequestValueError
+from ..domain.text import loggable
 from ..labels import save_labels
 
 if TYPE_CHECKING:
@@ -29,9 +30,11 @@ class LabelsNotSavedError(Exception):
         data: The answer without the label bytes, so the parcel numbers are not lost.
     """
 
-    def __init__(self, data: dict[str, object], *, cause: OSError) -> None:
+    def __init__(self, data: dict[str, object], *, cause: Exception, track_ids: tuple[str, ...]) -> None:
         """Create the error."""
-        super().__init__(f"GLS made the parcels, but the labels were not saved: {cause}. Do not repeat the request")
+        again = " or ".join(f"reprint --track-id {loggable(track_id)}" for track_id in track_ids[:1])
+        advice = f"; get a new label with: {again}" if again else ""
+        super().__init__(f"GLS made the parcels, but the labels were not saved: {cause}. Do not repeat the request{advice}")
         self.data = data
 
 
@@ -82,11 +85,12 @@ class LabelTarget:
             LabelsNotSavedError: The request was carried out, but a file could not be written.
         """
         created = make()
-        shown = shown_shipment(created)
+        shown: dict[str, object] = {"track_ids": list(created.track_ids)}
         try:
+            shown = shown_shipment(created)
             paths = save_labels(created, self._folder, stem=self._stem, overwrite=self._overwrite)
-        except OSError as error:
-            raise LabelsNotSavedError(shown, cause=error) from error
+        except Exception as error:  # whatever fails here, the parcels exist and must be named
+            raise LabelsNotSavedError(shown, cause=error, track_ids=created.track_ids) from error
         return shown | {"files": [str(path) for path in paths]}
 
     def _refuse_taken(self, stem: str) -> None:

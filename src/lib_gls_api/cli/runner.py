@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
 import rich_click as click
+from pydantic import TypeAdapter, ValidationError
 
 from ..commands.labels import LabelsNotSavedError
 from ..composition import create_client
-from ..domain.errors import GlsError, Outcome
+from ..domain.errors import FieldProblem, GlsError, Outcome, RequestValueError, problem_line
 from ..typed_click import option
 from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, EXIT_YES, CliContext
 
@@ -20,8 +22,11 @@ if TYPE_CHECKING:
     from ..client import GlsClient
     from ..config import GlsSettings
 
-__all__ = ["COMMAND", "GlsCommand", "Result", "client_of", "json_option", "run", "settings_of"]
+__all__ = ["COMMAND", "GlsCommand", "Result", "client_of", "day_of", "json_option", "run", "settings_of"]
 
+_DAY = TypeAdapter(date)
+#: Set in ``ctx.meta`` once a client exists, from when on a request may have left.
+_OPENED = "lib_gls_api.client_opened"
 _ERROR_FIELDS = ("operation", "status", "code", "field", "outcome", "references")
 
 
@@ -69,7 +74,22 @@ def settings_of(ctx: click.Context) -> GlsSettings:
 
 def client_of(ctx: click.Context) -> GlsClient:
     """Return a client built from the settings; the caller closes it."""
-    return create_client(settings_of(ctx))
+    client = create_client(settings_of(ctx))
+    ctx.meta[_OPENED] = True
+    return client
+
+
+def day_of(text: str) -> date:
+    """Return the day of ``text`` (YYYY-MM-DD).
+
+    Raises:
+        RequestValueError: It is no day; the text is not repeated.
+    """
+    try:
+        return _DAY.validate_python(text)
+    except ValidationError:
+        pass
+    raise RequestValueError("date", problems=[FieldProblem(field="day", message="must be a date, YYYY-MM-DD")])
 
 
 def run(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> None:
@@ -87,8 +107,10 @@ def run(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> Non
             raise
         _report_failure(name, {"type": "UsageError", "message": error.format_message()}, data=None, as_json=as_json)
     except (OSError, ValueError) as error:
-        # Raised before anything was sent: files, options and request values.
-        _report_failure(name, _failure(error) | {"outcome": str(Outcome.NOT_SENT)}, data=None, as_json=as_json)
+        # Without a client nothing was sent; with one, a failure that is no GlsError says nothing about GLS.
+        outcome = Outcome.UNKNOWN if ctx.meta.get(_OPENED) else Outcome.NOT_SENT
+        failure = _invalid(error) if isinstance(error, ValidationError) else _failure(error)
+        _report_failure(name, failure | {"outcome": str(outcome)}, data=None, as_json=as_json)
     else:
         for warning in result.warnings:
             click.echo(f"warning: {_printable(warning)}", err=True)
@@ -110,6 +132,13 @@ def _failure(error: Exception) -> dict[str, object]:
         elif value is not None:
             found[key] = value if isinstance(value, int) else str(value)
     return found
+
+
+def _invalid(error: ValidationError) -> dict[str, object]:
+    # str(error) would repeat the values; name each field and what is wrong with it instead.
+    lines = error.errors(include_url=False, include_input=False, include_context=False)
+    problems = [problem_line(line["loc"], message=line["msg"], empty="<request>") for line in lines]
+    return {"type": "RequestValueError", "message": "; ".join(map(str, problems))}
 
 
 def _report_failure(name: str, failure: dict[str, object], *, data: object, as_json: bool) -> None:
