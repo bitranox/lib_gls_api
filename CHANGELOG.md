@@ -5,6 +5,8 @@ the [Keep a Changelog](https://keepachangelog.com/) format.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
 ### Changed
 
 - Python 3.15 on Linux is the only supported platform. Earlier Python versions, the free-threaded

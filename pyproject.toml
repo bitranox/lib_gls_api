@@ -1,6 +1,6 @@
 [project]
 name = "lib_gls_api"
-version = "0.1.0"
+version = "0.1.1"
 description = "Typed Python client and command line for the GLS ShipIT REST API: shipments, labels, tracking, parcel shops, pickups"
 readme = "README.md"
 requires-python = ">=3.15"
