@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from .adapters.transport import ShipItTransport
-from .application.ports import GlsTransport
+from .application.handover import SendRecord
+from .application.operations import HttpMethod, OperationRequest, OperationSpec, RawResponse
+from .application.ports import Clock, GlsTransport
 from .builders import parcel_shipment, pickup_shipment, shop_delivery_shipment, shop_return_shipment
 from .cancellation import FailedCancellation, ShipmentCancellation
 from .client import ClientDefaults, GlsClient, ParcelShopStream
@@ -46,6 +48,7 @@ from .domain.errors import (
     Outcome,
     OutcomeUnknownError,
     PermissionDeniedError,
+    Refusal,
     RequestTimeoutError,
     RequestValueError,
     ServerError,
@@ -107,6 +110,7 @@ __all__ = [
     "CashService",
     "ClientDefaults",
     "ClientOverrides",
+    "Clock",
     "ClosedParcel",
     "ClosedPeriod",
     "ClosedShipment",
@@ -135,6 +139,7 @@ __all__ = [
     "GlsTransport",
     "HazardousGood",
     "HazardousGoodsService",
+    "HttpMethod",
     "HttpSettings",
     "IdentPinService",
     "IdentService",
@@ -152,6 +157,8 @@ __all__ = [
     "NetworkError",
     "NotFoundError",
     "OpeningDay",
+    "OperationRequest",
+    "OperationSpec",
     "Outcome",
     "OutcomeUnknownError",
     "Parcel",
@@ -174,12 +181,15 @@ __all__ = [
     "PrintingOptions",
     "Product",
     "ProofOfDelivery",
+    "RawResponse",
+    "Refusal",
     "RequestTimeoutError",
     "RequestValueError",
     "ReturnLabels",
     "ReturnOptions",
     "ReturnQrFormat",
     "RoutingInfo",
+    "SendRecord",
     "ServerError",
     "ServiceInfo",
     "ServiceName",

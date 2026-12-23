@@ -74,6 +74,8 @@ _CONTACT_ID: TypeAdapter[str] = TypeAdapter(Text20)
 # The shop ID becomes part of the URL, so it holds nothing that could name another path.
 _SHOP_ID: TypeAdapter[str] = TypeAdapter(ShopId)
 
+# A shipment has at most 150 parcels, each with an exchange parcel: its line names every one.
+_MOST_NAMED = 300
 _ONE_MIB = 1024 * 1024
 _MIDDLEWARE = "lib_gls_api"
 
@@ -351,7 +353,7 @@ class GlsClient:
         except AnswerFormatError as error:
             problems = error.problems
         else:
-            _logger.info("%s: HTTP %d. TrackIDs: %s", name, answer.status, ", ".join(map(loggable, track_ids(found))) or "none")
+            _logger.info("%s: HTTP %d. TrackIDs: %s", name, answer.status, _named(track_ids(found)))
             return found
         _logger.warning(
             "%s: HTTP %d, but the answer cannot be read, outcome completed. References: %s",
@@ -388,6 +390,12 @@ def _contact_problems(shipment: Shipment) -> tuple[FieldProblem, ...]:
 def _refuse(spec: api.OperationSpec, problems: Sequence[FieldProblem]) -> None:
     if problems:
         raise RequestValueError(spec.name, problems=problems)
+
+
+def _named(track_ids: Sequence[str]) -> str:
+    """Return TrackIDs for a log line: a closed day can hold thousands, and its report names them all."""
+    more = len(track_ids) - _MOST_NAMED
+    return ", ".join(map(loggable, track_ids[:_MOST_NAMED])) + (f" and {more} more" if more > 0 else "") or "none"
 
 
 def _checked(spec: api.OperationSpec, kind: TypeAdapter[_T], value: object, *, name: str) -> _T:

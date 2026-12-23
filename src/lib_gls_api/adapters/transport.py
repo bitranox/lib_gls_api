@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import math
-import re
 import urllib.parse
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Generic, TypeVar
@@ -26,6 +24,7 @@ from ..application.operations import (
     RawResponse,
     SpooledResponse,
 )
+from ..application.retry import retry_after
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import (
     ApiError,
@@ -62,8 +61,6 @@ __all__ = ["GlsEndpoint", "ShipItTransport", "TransportPolicy"]
 _ACCEPT = "application/glsVersion1+json, application/json"
 _CONTENT_TYPE = "application/glsVersion1+json"
 _PIECE_BYTES = 64 * 1024
-_DIGITS = re.compile(r"[0-9]+")
-_LONGEST_WAIT_DIGITS = 15
 _UNAUTHORIZED = 401
 #: A write answered with one of these was not carried out: 4xx, but not 408.
 _REFUSALS = frozenset(range(400, 500)) - {408}
@@ -116,12 +113,12 @@ class TransportPolicy:
 class _Failed:
     """A failed attempt: the error it ends with, and whether another attempt may follow.
 
-    ``wait`` is what the server asked for, in seconds.
+    ``asked`` is the wait the server asked for, in seconds.
     """
 
     error: GlsError
     again: bool = False
-    wait: float | None = None
+    asked: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,9 +246,8 @@ class ShipItTransport:
 
     def _wait(self, failed: _Failed, *, call: _Call[_Answer], retry: int, budget: CallBudget) -> None:
         """Wait before attempt ``retry + 1``, or raise the error when there is none."""
-        policy = self._policy.retry
-        wait = policy.wait(retry) if failed.wait is None else min(failed.wait, policy.backoff_cap)
-        if not failed.again or retry > policy.max_retries or not budget.allows_wait(wait + self._least_time(call)):
+        wait = self._policy.retry.wait_after(retry, asked=failed.asked)
+        if not failed.again or wait is None or not budget.allows_wait(wait + self._least_time(call)):
             raise failed.error
         _logger.warning("%s: %s; trying again in %.1f seconds", call.request.spec.name, type(failed.error).__name__, wait)
         self._clock.sleep(wait)
@@ -361,7 +357,7 @@ def _write_failed(request: OperationRequest, failure: ExchangeFailedError) -> _F
 def _refused_read(request: OperationRequest, answer: RawResponse | SpooledResponse) -> _Failed:
     error = refusal_error(request.spec.name, refusal=read_refusal(answer), outcome=None)
     again = isinstance(error, (ServerError, ThrottledError))
-    return _Failed(error, again=again, wait=_retry_after(answer) if isinstance(error, ThrottledError) else None)
+    return _Failed(error, again=again, asked=retry_after(answer.headers.get("retry-after", "")))
 
 
 def _refused_write(request: OperationRequest, answer: RawResponse | SpooledResponse) -> _Failed:
@@ -381,12 +377,3 @@ def _unknown(request: OperationRequest, *, reason: str, refusal: Refusal | None 
 
 def _whole_answer(failure: ExchangeFailedError) -> FieldProblem:
     return FieldProblem(field="<answer>", message=failure.reason)
-
-
-def _retry_after(answer: RawResponse | SpooledResponse) -> float | None:
-    """Return the seconds of ``Retry-After``; its other form, a date, is not used."""
-    text = answer.headers.get("retry-after", "").strip()
-    if _DIGITS.fullmatch(text) is None:
-        return None
-    # A number of this length is above every cap; int() refuses the very long ones.
-    return float(text) if len(text) <= _LONGEST_WAIT_DIGITS else math.inf

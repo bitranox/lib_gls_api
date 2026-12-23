@@ -377,14 +377,23 @@ def test_a_read_that_keeps_failing_ends_with_its_error(behaviour: Behaviour, kin
     assert len(server.requests) == requests
 
 
-@pytest.mark.parametrize(
-    ("header", "wait"), [("7", 7.0), ("0", 0.0), ("900", 30.0), ("Wed, 01 Jan 2020 00:00:00 GMT", 1.0), ("-5", 1.0), ("9" * 400, 30.0)], ids=range(6)
-)
-def test_retry_after_is_honoured_up_to_the_cap(header: str, wait: float) -> None:
+@pytest.mark.parametrize(("header", "wait"), [("7", 7.0), ("30", 30.0), ("0", 1.0), ("Wed, 01 Jan 2020 00:00:00 GMT", 1.0), ("-5", 1.0)], ids=range(5))
+@pytest.mark.parametrize("status", [429, 503])
+def test_retry_after_lengthens_the_own_wait_and_never_shortens_it(status: int, header: str, wait: float) -> None:
     clock = FakeClock()
-    with running_server([Reply(status=429, headers={"retry-after": header}), answer({})]) as server:
+    with running_server([Reply(status=status, headers={"retry-after": header}), answer({})]) as server:
         _transport(server, clock=clock).call(_request(FIND_PARCELS))
     assert clock.sleeps == [wait]
+
+
+@pytest.mark.parametrize("header", ["31", "9" * 400])
+def test_a_retry_after_above_the_longest_wait_is_not_asked_early(header: str) -> None:
+    clock = FakeClock()
+    with running_server([Reply(status=429, headers={"retry-after": header}), answer({})]) as server:
+        error = _fails(_transport(server, clock=clock), FIND_PARCELS)
+
+    assert isinstance(error, ThrottledError)
+    assert (clock.sleeps, len(server.requests)) == ([], 1)
 
 
 def test_a_wait_beyond_the_budget_raises_at_once() -> None:

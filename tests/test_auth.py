@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import base64
+import threading
 import urllib.parse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -25,14 +26,21 @@ from fake_gls import (
     token,
 )
 
-from lib_gls_api.application.operations import CREATE_SHIPMENT, FIND_PARCELS, OperationRequest
+from lib_gls_api.adapters.auth import OAuthAuthenticator, TokenEndpoint
+from lib_gls_api.adapters.call_budget import call_budget
+from lib_gls_api.adapters.clock import SystemClock
+from lib_gls_api.application.operations import CREATE_SHIPMENT, FIND_PARCELS, OperationRequest, RawResponse
+from lib_gls_api.application.retry import RetryPolicy
 from lib_gls_api.composition import ClientOverrides, create_transport
+from lib_gls_api.domain.credentials import OAuthCredentials
 from lib_gls_api.domain.errors import ApiError, AuthenticationError, GlsError, NetworkError, Outcome, RequestTimeoutError, ServerError, ThrottledError
 
 if TYPE_CHECKING:
     from fake_gls import FakeServer
 
     from lib_gls_api.adapters.transport import ShipItTransport
+    from lib_gls_api.application.handover import Handover
+    from lib_gls_api.application.operations import ExchangeLimits, HttpRequest, SpooledResponse
 
 pytestmark = pytest.mark.os_agnostic
 
@@ -171,6 +179,70 @@ def test_the_token_request_shares_the_budget_of_the_call() -> None:
     with running_server([Reply(status=503)] * 9) as server, pytest.raises(ServerError):
         _read(_transport(server, clock=clock, http={"call_timeout": 2.5, "max_retries": 9}))
     assert clock.sleeps == [1.0]
+
+
+@pytest.mark.parametrize(("header", "sleeps"), [("7", [7.0]), ("0", [1.0])])
+def test_the_token_request_honours_retry_after(header: str, sleeps: list[float]) -> None:
+    clock = FakeClock()
+    with running_server([Reply(status=503, headers={"retry-after": header}), token(), answer({})]) as server:
+        _read(_transport(server, clock=clock))
+
+    assert clock.sleeps == sleeps
+
+
+def test_a_token_url_that_asks_for_a_long_wait_is_not_asked_early() -> None:
+    clock = FakeClock()
+    with running_server([Reply(status=429, headers={"retry-after": "31"})]) as server, pytest.raises(ThrottledError):
+        _read(_transport(server, clock=clock))
+
+    assert (clock.sleeps, len(server.requests)) == ([], 1)
+
+
+class _HeldSender:
+    """A token request that stays under way until the test ends it."""
+
+    def __init__(self) -> None:
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def send(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover | None = None) -> RawResponse:
+        del request, limits, handover
+        self.entered.set()
+        self.release.wait()
+        return RawResponse(status=200, headers={}, body=b'{"access_token": "one", "token_type": "Bearer"}')
+
+    def spool(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover | None = None) -> SpooledResponse:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        """Nothing is open."""
+
+
+def test_waiting_for_the_token_of_another_thread_ends_with_the_budget_of_the_call() -> None:
+    sender, clock = _HeldSender(), SystemClock()
+    authenticator = OAuthAuthenticator(
+        OAuthCredentials(client_id="shop", client_secret=CLIENT_SECRET),
+        endpoint=TokenEndpoint("https://gls.example.com/token"),
+        sender=sender,
+        clock=clock,
+        retry=RetryPolicy(max_retries=0, backoff_base=1.0, backoff_cap=30.0),
+    )
+
+    def ask_briefly() -> str:
+        with call_budget(clock, seconds=0.05):
+            return authenticator.authorization()
+
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(authenticator.authorization)
+        sender.entered.wait()
+        second = pool.submit(ask_briefly)
+        # Only a caller that ignores its budget is still waiting after this, for the first one's token.
+        ended = second in wait([second], timeout=5).done
+        sender.release.set()
+
+    assert ended
+    assert isinstance(second.exception(), RequestTimeoutError)
+    assert first.result() == "Bearer one"
 
 
 def test_an_exhausted_budget_after_the_token_sends_nothing() -> None:

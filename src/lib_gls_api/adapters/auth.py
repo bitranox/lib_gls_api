@@ -7,6 +7,7 @@ itself to the token URL, so both are settings.
 from __future__ import annotations
 
 import base64
+import contextlib
 import logging
 import math
 import re
@@ -15,7 +16,8 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from ..application.operations import ExchangeFailedError, ExchangeLimits, FailureKind, HttpMethod, HttpRequest
+from ..application.operations import ExchangeFailedError, ExchangeLimits, FailureKind, HttpMethod, HttpRequest, RawResponse
+from ..application.retry import retry_after
 from ..domain.credentials import AccessToken
 from ..domain.enums import TokenAuthStyle
 from ..domain.errors import AuthenticationError, NetworkError, Refusal, RequestTimeoutError, ServerError, ThrottledError
@@ -23,7 +25,8 @@ from .call_budget import active_budget
 from .wire import read_json
 
 if TYPE_CHECKING:
-    from ..application.operations import RawResponse
+    from collections.abc import Generator
+
     from ..application.ports import Clock, HttpSender
     from ..application.retry import RetryPolicy
     from ..domain.credentials import BasicCredentials, OAuthCredentials
@@ -92,6 +95,14 @@ class TokenEndpoint:
     margin: float = 60.0
 
 
+@dataclass(frozen=True, slots=True)
+class _FailedFetch:
+    """A token request that failed, and the wait the server asked for, in seconds."""
+
+    error: GlsError
+    asked: float = 0.0
+
+
 class OAuthAuthenticator:
     """Fetches a token when one is needed; several threads fetch one together."""
 
@@ -127,7 +138,9 @@ class OAuthAuthenticator:
             RequestTimeoutError: No complete answer arrived in time.
         """
         # The lock is held while the token is fetched: the other threads wait for that one token.
-        with self._lock:
+        with self._locked() as held:
+            if not held:
+                raise RequestTimeoutError(OPERATION_NAME, seconds=self._endpoint.timeout)
             if self._token is None or self._clock.monotonic() >= self._token.renew_at:
                 self._token = self._fetched()
             return _bearer(self._token)
@@ -141,10 +154,22 @@ class OAuthAuthenticator:
         Returns:
             True: a new token can be fetched.
         """
-        with self._lock:
-            if self._token is not None and _bearer(self._token) == authorization:
+        with self._locked() as held:
+            # Not held: another thread is fetching a new token, so the refused one is on its way out.
+            if held and self._token is not None and _bearer(self._token) == authorization:
                 self._token = None
         return True
+
+    @contextlib.contextmanager
+    def _locked(self) -> Generator[bool]:
+        """Take the lock within the budget of the call, and yield whether that worked."""
+        budget = active_budget()
+        held = self._lock.acquire() if budget is None else self._lock.acquire(timeout=max(0.0, budget.remaining()))
+        try:
+            yield held
+        finally:
+            if held:
+                self._lock.release()
 
     def _fetched(self) -> AccessToken:
         retry = 0
@@ -152,32 +177,30 @@ class OAuthAuthenticator:
             # Before the request, so that the time it takes shortens the use of the token.
             started = self._clock.monotonic()
             found = self._attempt()
-            if not isinstance(found, Exception):
+            if isinstance(found, RawResponse):
                 return self._token_from(found, started=started)
             retry += 1
-            wait = self._retry.wait(retry)
-            if not isinstance(found, (NetworkError, ServerError, ThrottledError)) or not self._may_wait(wait, retry=retry):
-                raise found
-            _logger.warning("%s: %s; trying again in %.1f seconds", OPERATION_NAME, type(found).__name__, wait)
+            wait = self._retry.wait_after(retry, asked=found.asked)
+            budget = active_budget()
+            passing = isinstance(found.error, (NetworkError, ServerError, ThrottledError))
+            if not passing or wait is None or (budget is not None and not budget.allows_wait(wait)):
+                raise found.error
+            _logger.warning("%s: %s; trying again in %.1f seconds", OPERATION_NAME, type(found.error).__name__, wait)
             self._clock.sleep(wait)
 
-    def _may_wait(self, wait: float, *, retry: int) -> bool:
-        budget = active_budget()
-        return retry <= self._retry.max_retries and (budget is None or budget.allows_wait(wait))
-
-    def _attempt(self) -> RawResponse | GlsError:
+    def _attempt(self) -> RawResponse | _FailedFetch:
         budget = active_budget()
         timeout = self._endpoint.timeout if budget is None else min(self._endpoint.timeout, budget.remaining())
         if timeout <= 0:
-            return RequestTimeoutError(OPERATION_NAME, seconds=self._endpoint.timeout)
+            return _FailedFetch(RequestTimeoutError(OPERATION_NAME, seconds=self._endpoint.timeout))
         try:
             answer = self._sender.send(self._request, limits=ExchangeLimits(timeout=timeout, max_bytes=_MAX_TOKEN_ANSWER_BYTES))
         except ExchangeFailedError as exc:
             error = _no_answer(exc, timeout=timeout)
             if exc.kind is FailureKind.UNSENDABLE:
                 raise error from None  # it would fail the same way again
-            return error
-        return answer if answer.succeeded else _refusal(answer)
+            return _FailedFetch(error)
+        return answer if answer.succeeded else _FailedFetch(_refusal(answer), asked=retry_after(answer.headers.get("retry-after", "")))
 
     def _token_from(self, answer: RawResponse, *, started: float) -> AccessToken:
         fields = _fields(answer.body)

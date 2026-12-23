@@ -26,6 +26,9 @@ Other operations: `reprint_parcel(identifier)` (cancels the old label
 and makes a new one), `update_parcel_weight(identifier, weight=...)` (returns the weight GLS holds
 afterwards; GLS ignores a change below 0.2 kg), `allowed_services(source, destination)` and `end_of_day(day)`.
 
+A moment such as `TrackingEvent.at` or `delivered_at` has a UTC offset only when GLS sent one. Python
+refuses to compare one that has it with one that has not, so check `at.tzinfo` before you sort.
+
 ## Cancelling
 
 GLS cancels one parcel per request and documents no way to cancel a shipment as a whole.

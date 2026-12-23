@@ -94,8 +94,9 @@ call_timeout = 600
 max_retries = 4
 
 # The waits between attempts: they start near backoff_base seconds, double, and stay below
-# backoff_cap. A longer Retry-After from GLS is cut to backoff_cap. Both above 0 and at most 2147483;
-# backoff_base must not exceed backoff_cap.
+# backoff_cap. A Retry-After from GLS makes a wait longer, never shorter; when it is above
+# backoff_cap, the error is raised at once. Both above 0 and at most 2147483; backoff_base must not
+# exceed backoff_cap.
 backoff_base = 1
 backoff_cap = 30
 

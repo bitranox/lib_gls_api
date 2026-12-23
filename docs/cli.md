@@ -67,7 +67,8 @@ With `--json` one ASCII JSON object is printed:
 {"ok": false, "command": "ship", "data": null, "skipped": [], "error": {"type": "OutcomeUnknownError", "message": "...", "outcome": "unknown", "references": ["ORDER-1"]}}
 ```
 
-`error` can also hold `operation`, `status`, `code` and `field`. Read `error.outcome` before
+`error` can also hold `operation`, `status`, `code`, `field` and `track_ids` (the parcels `end-of-day`
+could not close). Read `error.outcome` before
 repeating a command that changes something: see [errors.md](errors.md). A usage error (`type` is
 `UsageError`) has no `outcome`: nothing was sent. A command that changes nothing has no `outcome`
 once its request may have left; it can always be repeated.

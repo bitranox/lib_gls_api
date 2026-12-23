@@ -34,7 +34,7 @@ _DAY = TypeAdapter(RequestDate)
 #: Set in ``ctx.meta`` once a client exists, from when on a request may have left: what is then
 #: known about it when something other than GLS fails. None for a command that changes nothing.
 _OUTCOME = "lib_gls_api.outcome"
-_ERROR_FIELDS = ("operation", "status", "code", "field", "outcome", "references")
+_ERROR_FIELDS = ("operation", "status", "code", "field", "outcome", "references", "track_ids")
 
 
 @dataclass(frozen=True, slots=True)

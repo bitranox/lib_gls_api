@@ -197,7 +197,7 @@ class HttpSettings(_Section):
             and every wait.
         max_retries: Retries after the first attempt.
         backoff_base: First backoff step, in seconds; not above ``backoff_cap``.
-        backoff_cap: Longest backoff step, and the longest ``Retry-After`` honoured, in seconds.
+        backoff_cap: Longest backoff step, in seconds. A longer ``Retry-After`` ends the retries.
         max_answer_bytes: The most bytes of a normal answer.
         max_shop_list_bytes: The most bytes of a country's shop list.
         max_shop_bytes: The most bytes of one shop in that list; not above ``max_shop_list_bytes``.
