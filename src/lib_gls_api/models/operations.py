@@ -8,9 +8,10 @@ from uuid import UUID
 
 from pydantic import AliasPath, BeforeValidator, Field, model_validator
 
-from ..domain.enums import CancellationResult, ServiceName
+from ..domain.enums import CancellationResult, Product, ServiceName, ValidationRule
 from ._base import (
     AnswerModel,
+    Lenient,
     LenientDate,
     LenientDecimal,
     LenientText,
@@ -78,7 +79,7 @@ class ParcelIdentifier(RequestModel):
 class ValidationIssue(AnswerModel):
     """One thing GLS found wrong; ``rule`` is an open set."""
 
-    rule: LenientText = Field(default=None, validation_alias="Rule")
+    rule: Annotated[ValidationRule | str | None, BeforeValidator(known_or_text(ValidationRule)), Lenient] = Field(default=None, validation_alias="Rule")
     location: LenientText = Field(default=None, validation_alias="Location")
     parameters: LenientTexts = Field(default=(), validation_alias="Parameters")
 
@@ -109,7 +110,7 @@ class Cancellation(AnswerModel):
 class AllowedServices(AnswerModel):
     """The products and services a route could have; GLS does not check that the route exists."""
 
-    products: tuple[str, ...] = ()
+    products: tuple[Annotated[Product | str, BeforeValidator(known_or_text(Product))], ...] = ()
     services: tuple[Annotated[ServiceName | str, BeforeValidator(known_or_text(ServiceName))], ...] = ()
 
     @model_validator(mode="before")
@@ -139,7 +140,7 @@ class ClosedShipment(AnswerModel):
     """A shipment in the report of the end of day."""
 
     shipping_date: LenientDate = Field(default=None, validation_alias="ShippingDate")
-    product: LenientText = Field(default=None, validation_alias="Product")
+    product: Annotated[Product | str | None, BeforeValidator(known_or_text(Product)), Lenient] = Field(default=None, validation_alias="Product")
     consignee: ConsigneePart = Field(default=ConsigneeRecord(), validation_alias="Consignee")
     shipper: ShipperPart = Field(default=ShipperRecord(), validation_alias="Shipper")
     parcels: Annotated[tuple[ClosedParcel, ...], Many] = Field(default=(), validation_alias="ShipmentUnit")

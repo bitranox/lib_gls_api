@@ -44,6 +44,75 @@ Services of the whole shipment go in `services=`, services of each parcel (cash 
 liability, hazardous goods, limited quantities, ex works) in `parcel_services=`. For everything
 else build a `Shipment` yourself; every field of the API is a typed field of it.
 
+## Fixed values
+
+Every value GLS fixes is an enum member. A text with the same value works too, and where GLS may
+add values, a text the library does not know is sent, or returned, as it is.
+
+| Product           | For                             |
+|-------------------|---------------------------------|
+| `Product.PARCEL`  | parcels; the default            |
+| `Product.EXPRESS` | express parcels                 |
+| `Product.FREIGHT` | freight; not for a pickup order |
+
+A service with fields of its own has a class. The others are booked by name:
+`NamedService(name=ServiceName.FLEX_DELIVERY)`. `ServiceName` also has a member for each class,
+such as `ServiceName.CASH`: answers name the services that way.
+
+| Service                                                                               | For                                                     |
+|---------------------------------------------------------------------------------------|---------------------------------------------------------|
+| `CashService`                                                                         | cash on delivery; a parcel service                      |
+| `AddonLiabilityService`                                                               | a higher liability; a parcel service                    |
+| `HazardousGoodsService`                                                               | dangerous goods; a parcel service                       |
+| `LimitedQuantitiesService`                                                            | dangerous goods in limited quantities; a parcel service |
+| `ExWorksService`                                                                      | the recipient pays; a parcel service                    |
+| `ShopDeliveryService`                                                                 | delivery to a parcel shop                               |
+| `ShopReturnService`                                                                   | a return handed in at a parcel shop                     |
+| `IntercompanyService`                                                                 | return labels to another address                        |
+| `ExchangeService`                                                                     | the driver delivers one parcel and takes another        |
+| `DeliveryAtWorkService`                                                               | delivery to a person at a workplace                     |
+| `DepositService`                                                                      | the driver leaves the parcel at a place                 |
+| `IdentPinService`                                                                     | the recipient proves a PIN                              |
+| `IdentService`                                                                        | the driver checks an identity document                  |
+| `PickAndShipService`                                                                  | GLS collects at one address and delivers to another     |
+| `PickAndReturnService`                                                                | GLS collects at an address and brings the parcel to you |
+| `ServiceName.FLEX_DELIVERY`                                                           | the recipient can redirect the delivery                 |
+| `ServiceName.PRIVATE_DELIVERY`                                                        | delivery to a private address                           |
+| `ServiceName.SIGNATURE`                                                               | a signature is required                                 |
+| `ServiceName.ADDRESSEE_ONLY`                                                          | only the addressee may accept                           |
+| `ServiceName.GUARANTEED_24`                                                           | delivery within 24 hours                                |
+| `ServiceName.COMPLETE_DELIVERY`                                                       | all parcels of the shipment together                    |
+| `ServiceName.DOCUMENT_RETURN`                                                         | signed documents come back                              |
+| `ServiceName.INBOUND`                                                                 | a third party pays                                      |
+| `ServiceName.PHARMA`                                                                  | pharmaceuticals without cooling                         |
+| `ServiceName.TYRE`                                                                    | tyres; each parcel above 3 kg                           |
+| `ServiceName.T24`, `ServiceName.T48`                                                  | Royal Mail; `carrier=Carrier.ROYAL_MAIL` is needed      |
+| `ServiceName.BY_0800`, `ServiceName.BY_0900`, `ServiceName.BY_1000`                   | delivery by that hour                                   |
+| `ServiceName.BY_1200`, `ServiceName.BY_1300`                                          | delivery by that hour                                   |
+| `ServiceName.SATURDAY_0900`, `ServiceName.SATURDAY_1000`, `ServiceName.SATURDAY_1200` | Saturday delivery by that hour                          |
+| `ServiceName.SATURDAY`                                                                | Saturday delivery                                       |
+
+| Label format          | Result                                        |
+|-----------------------|-----------------------------------------------|
+| `LabelFormat.PDF`     | PDF                                           |
+| `LabelFormat.PNG`     | PNG                                           |
+| `LabelFormat.PNG_200` | PNG for 200 dpi                               |
+| `LabelFormat.ZEBRA`   | ZPL; needs `TemplateSet.ZPL_200` or `ZPL_300` |
+| `LabelFormat.QR`      | a QR code as PNG                              |
+
+`incoterm=` of a `Shipment` is needed when a parcel crosses a customs border. Which codes apply
+depends on the destination:
+
+| Incoterm                   | Code | Meaning                                  |
+|----------------------------|------|------------------------------------------|
+| `Incoterm.DDP`             | 10   | DDP: duties and taxes paid               |
+| `Incoterm.DDP_VAT_PREPAID` | 18   | DDP, VAT collected in advance            |
+| `Incoterm.DAP`             | 20   | DAP: the recipient pays duties and taxes |
+| `Incoterm.DDP_VAT_UNPAID`  | 30   | DDP, VAT unpaid                          |
+| `Incoterm.DAP_CLEARED`     | 40   | DAP, cleared                             |
+| `Incoterm.DDP_SIMPLIFIED`  | 50   | DDP, simplified: low value, documents    |
+| `Incoterm.PICK_AND_SHIP`   | 60   | only for PickAndShip and PickAndReturn   |
+
 ## Check without creating
 
 ```python
@@ -62,12 +131,12 @@ with create_client(load_settings()) as gls:
 `printing=` of `create_shipment` chooses what comes back; without it the settings' `[gls.labels]`
 format applies.
 
-| Choice                                         | Result                         |
-|------------------------------------------------|--------------------------------|
-| `ReturnLabels.pdf()`                           | one PDF label per parcel       |
-| `ReturnLabels.png()`                           | PNG                            |
-| `ReturnLabels.of("ZEBRA", template="ZPL_200")` | ZPL for a 200 dpi printer      |
-| `NamedPrinters(...)`, `DefaultPrinters()`      | GLS prints at its own printers |
+| Choice                                    | Result                         |
+|-------------------------------------------|--------------------------------|
+| `ReturnLabels.pdf()`                      | one PDF label per parcel       |
+| `ReturnLabels.png()`                      | PNG                            |
+| `ReturnLabels.zpl(dpi=200)`               | ZPL for a 200 dpi printer      |
+| `NamedPrinters(...)`, `DefaultPrinters()` | GLS prints at its own printers |
 
 `created.documents` holds the files as bytes (`data`), `save_labels` writes them and never
 replaces a file unless `overwrite=True`. To print labels of your own, each

@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BeforeValidator, Field
 
-from ..domain.enums import BarcodeContentType, BarcodeType, ContentRatio, LabelFormat, Product, TemplateSet
+from ..domain.enums import BarcodeContentType, BarcodeType, Carrier, ContentRatio, Incoterm, LabelFormat, Product, TemplateSet
 from ._base import Base64Bytes, Flag, RequestDate, RequestModel, Text40, Text50, Weight, checked_text, known_or_text
 from .addresses import Address, Consignee, Shipper
 from .services import ParcelService, ShipmentService
@@ -107,11 +107,13 @@ class Shipment(RequestModel):
     shipper: Shipper | None = Field(default=None, serialization_alias="Shipper")
     shipping_date: RequestDate | None = Field(default=None, serialization_alias="ShippingDate")
     return_address: Address | None = Field(default=None, serialization_alias="Return")
-    incoterm: Annotated[str, AfterValidator(_is_incoterm)] | None = Field(default=None, serialization_alias="IncotermCode")
+    incoterm: Annotated[Incoterm | str, BeforeValidator(known_or_text(Incoterm, check=_is_incoterm))] | None = Field(
+        default=None, serialization_alias="IncotermCode"
+    )
     identifier: Text40 | None = Field(default=None, serialization_alias="Identifier")
     middleware: Text40 | None = Field(default=None, serialization_alias="Middleware")
     express_alternative_delivery: Flag | None = Field(default=None, serialization_alias="ExpressAltDeliveryAllowed")
-    carrier: Text40 | None = Field(default=None, serialization_alias="Carrier")
+    carrier: Annotated[Carrier | str, BeforeValidator(known_or_text(Carrier, check=_known_check))] | None = Field(default=None, serialization_alias="Carrier")
 
     def wire(self) -> dict[str, object]:
         """Return the JSON object GLS expects."""

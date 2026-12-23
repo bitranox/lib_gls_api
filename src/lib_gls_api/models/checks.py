@@ -8,7 +8,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from ..domain.enums import LabelFormat, ServiceName, TemplateSet
+from ..domain.enums import Carrier, LabelFormat, ServiceName, TemplateSet
 from ..domain.errors import FieldProblem
 from .services import NamedService, PickAndReturnService, PickAndShipService
 from .shipments import ReturnLabels
@@ -20,7 +20,6 @@ if TYPE_CHECKING:
 
 __all__ = ["printing_problems", "reference_problems", "shipment_problems"]
 
-_ROYAL_MAIL = "ROYALMAIL"
 _LIGHTEST_TYRE = Decimal(3)
 _WITH_CUSTOM_CONTENT = frozenset({LabelFormat.PDF, LabelFormat.PNG, LabelFormat.PNG_200})
 
@@ -39,8 +38,8 @@ def shipment_problems(shipment: Shipment) -> tuple[FieldProblem, ...]:
 
 def _named_problems(shipment: Shipment) -> Iterator[FieldProblem]:
     names = {service.name for service in shipment.services if isinstance(service, NamedService)}
-    if names & {ServiceName.T24, ServiceName.T48} and shipment.carrier != _ROYAL_MAIL:
-        yield FieldProblem(field="carrier", message=f"must be {_ROYAL_MAIL} for the services T24 and T48")
+    if names & {ServiceName.T24, ServiceName.T48} and shipment.carrier != Carrier.ROYAL_MAIL:
+        yield FieldProblem(field="carrier", message=f"must be {Carrier.ROYAL_MAIL} for the services T24 and T48")
     if ServiceName.TYRE in names:
         for index, parcel in enumerate(shipment.parcels):
             if parcel.weight <= _LIGHTEST_TYRE:

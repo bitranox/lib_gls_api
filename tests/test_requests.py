@@ -180,7 +180,10 @@ def test_every_service_class_is_in_the_table() -> None:
     assert {type(row[1]).__name__ for row in SERVICES} == kinds
 
 
-@pytest.mark.parametrize("name", list(ServiceName))
+WITH_A_CLASS = {getattr(row[1], "service_name", None) for row in SERVICES}
+
+
+@pytest.mark.parametrize("name", [name for name in ServiceName if name not in WITH_A_CLASS])
 def test_every_named_service_keeps_its_spelling(name: ServiceName) -> None:
     service = NamedService.model_validate({"name": name.value})
 

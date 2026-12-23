@@ -196,6 +196,6 @@ def test_an_incomplete_end_of_day_names_the_parcels_and_stays_unknown(args: tupl
     assert error.outcome is Outcome.UNKNOWN
 
 
-def test_there_are_21_services_by_name() -> None:
-    assert len(ServiceName) == 21
+def test_there_are_21_services_by_name_and_15_with_a_class() -> None:
+    assert len(ServiceName) == 21 + 15
     assert all(member.value.startswith("service_") for member in ServiceName)

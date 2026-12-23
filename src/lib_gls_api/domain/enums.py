@@ -9,9 +9,11 @@ __all__ = [
     "BarcodeContentType",
     "BarcodeType",
     "CancellationResult",
+    "Carrier",
     "ConsigneeCategory",
     "ContentRatio",
     "GlsErrorCode",
+    "Incoterm",
     "LabelFormat",
     "ParcelShopType",
     "ParcelStatus",
@@ -20,6 +22,7 @@ __all__ = [
     "ServiceName",
     "TemplateSet",
     "TokenAuthStyle",
+    "ValidationRule",
     "Weekday",
 ]
 
@@ -44,6 +47,28 @@ class Product(StrEnum):
     PARCEL = "PARCEL"
     EXPRESS = "EXPRESS"
     FREIGHT = "FREIGHT"
+
+
+class Carrier(StrEnum):
+    """A carrier that has to be named; the services T24 and T48 need Royal Mail."""
+
+    ROYAL_MAIL = "ROYALMAIL"
+
+
+class Incoterm(StrEnum):
+    """Who pays duties and taxes for a parcel that crosses a customs border, as the code GLS gives it.
+
+    Which codes apply depends on the destination. ``PICK_AND_SHIP`` is only for the services
+    PickAndShip and PickAndReturn.
+    """
+
+    DDP = "10"
+    DDP_VAT_PREPAID = "18"
+    DAP = "20"
+    DDP_VAT_UNPAID = "30"
+    DAP_CLEARED = "40"
+    DDP_SIMPLIFIED = "50"
+    PICK_AND_SHIP = "60"
 
 
 class ConsigneeCategory(StrEnum):
@@ -102,7 +127,10 @@ class ReturnQrFormat(StrEnum):
 
 
 class ServiceName(StrEnum):
-    """The shipment services booked by name alone.
+    """The technical names of the services.
+
+    The last 15 have a class of their own, such as ``CashService`` for ``CASH``; the others are
+    booked by name, with ``NamedService``.
 
     Examples:
         >>> ServiceName.FLEX_DELIVERY.value
@@ -130,6 +158,33 @@ class ServiceName(StrEnum):
     SATURDAY_1000 = "service_saturday_1000"
     SATURDAY_1200 = "service_saturday_1200"
     SATURDAY = "service_Saturday"
+    CASH = "service_cash"
+    ADDON_LIABILITY = "service_addonliability"
+    HAZARDOUS_GOODS = "service_hazardousgoods"
+    LIMITED_QUANTITIES = "service_limitedquantities"
+    EX_WORKS = "service_exworks"
+    SHOP_DELIVERY = "service_shopdelivery"
+    SHOP_RETURN = "service_shopreturn"
+    INTERCOMPANY = "service_intercompany"
+    EXCHANGE = "service_exchange"
+    DELIVERY_AT_WORK = "service_deliveryatwork"
+    DEPOSIT = "service_deposit"
+    IDENT_PIN = "service_identpin"
+    IDENT = "service_ident"
+    PICK_AND_SHIP = "service_pickandship"
+    PICK_AND_RETURN = "service_pickandreturn"
+
+
+class ValidationRule(StrEnum):
+    """The rules GLS names when it finds a shipment wrong; an answer can carry others."""
+
+    ADDRESS_ZIPCODE_MANDATORY = "ADDRESS_ZIPCODE_MANDATORY"
+    ADDRESS_CITY_MANDATORY = "ADDRESS_CITY_MANDATORY"
+    SHIPMENT_VALID_ROUTING = "SHIPMENT_VALID_ROUTING"
+    ARTICLES_DESTINATION_EXCLUSIONS = "ARTICLES_DESTINATION_EXCLUSIONS"
+    ARTICLE_COMBINATIONS = "ARTICLE_COMBINATIONS"
+    ARTICLES_PRODUCT_MAX_COD = "ARTICLES_PRODUCT_MAX_COD"
+    COMMON = "COMMON"
 
 
 class CancellationResult(StrEnum):
