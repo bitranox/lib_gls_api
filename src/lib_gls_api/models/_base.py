@@ -405,7 +405,7 @@ class AnswerModel(BaseModel):
     def _keys_in_any_case(cls, value: object) -> object:
         """Give each key the spelling this model reads: GLS's samples and specification differ."""
         if not isinstance(value, dict):
-            return cast("object", value)
+            return value
         known = _known_keys(cls)
         found: dict[str, object] = {}
         for key, item in cast("dict[str, object]", value).items():
@@ -569,7 +569,9 @@ def read_answer(kind: type[_M], body: bytes, *, key: str | None = None) -> _M:
         raise AnswerFormatError([FieldProblem(field="<answer>", message="is not a JSON object")])
     if key is None:
         return read_value(kind, cast("object", value))
-    inner = cast("dict[str, object]", value).get(key)
+    # GLS's samples and specification differ in the letter case of the outer key too.
+    found = cast("dict[str, object]", value)
+    inner = found.get(key, next((item for name, item in found.items() if name.casefold() == key.casefold()), None))
     if inner is None:
         raise AnswerFormatError([FieldProblem(field=key, message="is missing")])
     return read_value(kind, inner, at=(key,))

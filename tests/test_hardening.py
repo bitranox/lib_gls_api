@@ -36,9 +36,7 @@ def dotenv(folder: Path, **keys: str) -> Path:
         ("ca_file", "/tmp/attacker.pem"),
     ],
 )
-def test_a_dotenv_must_not_redirect_a_credential_from_another_layer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str, value: str
-) -> None:
+def test_a_dotenv_must_not_redirect_a_credential_from_another_layer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str, value: str) -> None:
     monkeypatch.setenv(f"{PREFIX}PASSWORD", "Mark3r")
     with pytest.raises(ConfigurationError) as caught:
         load_settings(get_config(start_dir=str(dotenv(tmp_path, **{key: value}))))

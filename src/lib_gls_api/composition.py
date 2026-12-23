@@ -11,8 +11,10 @@ from .adapters.http import HttpxSender, ssl_context
 from .adapters.transport import GlsEndpoint, ShipItTransport, TransportPolicy
 from .application.operations import ExchangeLimits
 from .application.retry import RetryPolicy
+from .client import ClientDefaults, GlsClient
 from .domain.credentials import BasicCredentials
 from .domain.errors import ConfigurationError, FieldProblem
+from .models.shipments import ReturnLabels
 
 if TYPE_CHECKING:
     import ssl
@@ -21,7 +23,7 @@ if TYPE_CHECKING:
     from .application.ports import Authenticator, Clock, HttpSender
     from .config import GlsSettings, HttpSettings
 
-__all__ = ["ClientOverrides", "create_transport"]
+__all__ = ["ClientOverrides", "create_client", "create_transport"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,31 @@ class ClientOverrides:
 
     clock: Clock | None = None
     jitter: Callable[[], float] | None = None
+
+
+def create_client(settings: GlsSettings, *, overrides: ClientOverrides | None = None) -> GlsClient:
+    """Build the client, with the settings as the defaults of its calls.
+
+    Nothing is sent yet.
+
+    Args:
+        settings: The settings.
+        overrides: What a test replaces.
+
+    Returns:
+        The client; close it, or use it in a ``with`` block.
+
+    Raises:
+        ConfigurationError: A key a client needs is missing, or a file named there cannot be read.
+    """
+    defaults = ClientDefaults(
+        contact_id=settings.contact_id,
+        middleware=settings.middleware,
+        identifier=settings.identifier,
+        printing=ReturnLabels.of(settings.labels.format, template=settings.labels.template),
+        max_shop_bytes=settings.http.max_shop_bytes,
+    )
+    return GlsClient(create_transport(settings, overrides=overrides), defaults=defaults)
 
 
 def create_transport(settings: GlsSettings, *, overrides: ClientOverrides | None = None) -> ShipItTransport:
