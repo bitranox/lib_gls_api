@@ -126,10 +126,12 @@ Get GLS's label specification before you print one of your own.
 ## Services
 
 ```python
+from decimal import Decimal
+
 from lib_gls_api import AddonLiabilityService, CashService, NamedService, ServiceName, shop_delivery_shipment
 
-cash = CashService(amount="49.90", currency="EUR", reason="Order 3")
-liability = AddonLiabilityService(amount="1000", currency="EUR", content="Spare parts")
+cash = CashService(amount=Decimal("49.90"), currency="EUR", reason="Order 3")
+liability = AddonLiabilityService(amount=Decimal("1000"), currency="EUR", content="Spare parts")
 with_cash = parcel_shipment(
     to,
     weights=["2"],

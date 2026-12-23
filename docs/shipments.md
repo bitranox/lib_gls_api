@@ -29,6 +29,7 @@ Each builder returns a `Shipment` for `create_shipment` or `validate_shipment`:
 
 ```python
 from datetime import date
+from decimal import Decimal
 
 from lib_gls_api import Address, CashService, pickup_shipment, shop_delivery_shipment, shop_return_shipment
 
@@ -46,7 +47,7 @@ warehouse = Address(
     phone="+43 1 000",
 )
 collected = pickup_shipment(warehouse, pickup_date=date(2027, 1, 5), weights=["2"], reference="PICKUP-1")
-cash = CashService(amount="49.90", currency="EUR", reason="Order 3")
+cash = CashService(amount=Decimal("49.90"), currency="EUR", reason="Order 3")
 ```
 
 The address `pickup_shipment` collects at needs `contact_person` and `phone`; without them
