@@ -66,7 +66,7 @@ when the library refuses a value or the configuration, it is `not_sent` there to
 | `NetworkError`, `RequestTimeoutError`                             | no connection (also: client closed) or no answer in time; on a write only when nothing was sent |
 | `OutcomeUnknownError`                                             | a write without a usable answer; see `references`                                               |
 | `CompletedButUnreadableError`                                     | a write GLS carried out, with an unreadable answer                                              |
-| `UnexpectedResponseError`                                         | an answer the library cannot read                                                               |
+| `UnexpectedResponseError`                                         | an answer the library cannot read, also one without the list you asked for                      |
 | `EndOfDayIncompleteError`                                         | some parcels were not closed; `track_ids`                                                       |
 
 An `AuthenticationError` that names `token_request` comes from the token URL: check the client ID and
