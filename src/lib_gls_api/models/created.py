@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
 from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, ValidationError, computed_field, field_validator, model_validator
 
 from ..domain.enums import LabelFormat
-from ._base import AnswerModel, Lenient, LenientDate, LenientText, LenientTexts, Many, as_fields, as_items, decoded_bytes, known_or_text, model_fields
+from ._base import AnswerModel, Base64Bytes, Lenient, LenientDate, LenientText, LenientTexts, Many, as_fields, as_items, known_or_text, model_fields
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -60,7 +60,7 @@ def file_suffix(data: bytes) -> str:
 class PrintedDocument(AnswerModel):
     """One file: a label, or a document that goes with the shipment."""
 
-    data: Annotated[bytes, BeforeValidator(decoded_bytes)] = Field(validation_alias="Data", repr=False)
+    data: Base64Bytes = Field(validation_alias="Data", repr=False)
     format: Annotated[LabelFormat | str | None, BeforeValidator(known_or_text(LabelFormat)), Lenient] = Field(default=None, validation_alias="LabelFormat")
     qr_format: LenientText = Field(default=None, validation_alias="QRFormat")
 

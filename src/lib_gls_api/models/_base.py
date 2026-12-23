@@ -28,6 +28,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    PlainSerializer,
     ValidationError,
     ValidationInfo,
     ValidatorFunctionWrapHandler,
@@ -46,6 +47,7 @@ __all__ = [
     "Amount",
     "AnswerFormatError",
     "AnswerModel",
+    "Base64Bytes",
     "Count",
     "CountryCode",
     "Flag",
@@ -155,7 +157,7 @@ def _wire_text(value: object) -> str:
     elif isinstance(value, date):
         found = value.isoformat()
     elif isinstance(value, bytes):
-        found = base64.b64encode(value).decode("ascii")
+        found = _base64_text(value)
     if found is None:
         raise TypeError(f"no JSON form for a {type(value).__name__}")
     return found
@@ -378,6 +380,14 @@ def decoded_bytes(value: object) -> bytes:
     raise ValueError("is not base64")
 
 
+def _base64_text(value: bytes) -> str:
+    return base64.b64encode(value).decode("ascii")
+
+
+#: Bytes that are base64 in JSON, in the alphabet GLS uses. pydantic's own setting writes the other one.
+Base64Bytes = Annotated[bytes, BeforeValidator(decoded_bytes), PlainSerializer(_base64_text, when_used="json")]
+
+
 # --- answers -----------------------------------------------------------------------------------
 
 
@@ -400,7 +410,7 @@ class AnswerModel(BaseModel):
     It can be built from its own ``model_dump()`` too, so an answer can be stored and read again.
     """
 
-    model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True, validate_by_name=True, validate_by_alias=True, ser_json_bytes="base64")
+    model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True, validate_by_name=True, validate_by_alias=True)
 
     @model_validator(mode="before")
     @classmethod

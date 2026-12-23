@@ -7,7 +7,7 @@ from typing import Annotated
 from pydantic import BeforeValidator, Field, model_validator
 
 from ..domain.enums import ParcelStatus
-from ._base import AnswerModel, Lenient, LenientDecimal, LenientMoment, LenientText, LenientTexts, Many, as_fields, as_items, decoded_bytes, known_or_text
+from ._base import AnswerModel, Base64Bytes, Lenient, LenientDecimal, LenientMoment, LenientText, LenientTexts, Many, as_fields, as_items, known_or_text
 from .addresses import ConsigneePart, ConsigneeRecord, ShipperPart, ShipperRecord
 
 __all__ = ["ParcelDetails", "ProofOfDelivery", "TrackedParcel", "TrackedParcels", "TrackingEvent"]
@@ -79,4 +79,4 @@ class ProofOfDelivery(AnswerModel):
     """The proof that a parcel was delivered, as a PDF."""
 
     track_id: LenientText = Field(default=None, validation_alias="TrackID")
-    data: Annotated[bytes, BeforeValidator(decoded_bytes), Field(min_length=1)] = Field(validation_alias="ImageData", repr=False)
+    data: Annotated[Base64Bytes, Field(min_length=1)] = Field(validation_alias="ImageData", repr=False)

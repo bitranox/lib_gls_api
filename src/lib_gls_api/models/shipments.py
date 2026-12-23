@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BeforeValidator, Field
 
 from ..domain.enums import BarcodeContentType, BarcodeType, ContentRatio, LabelFormat, Product, TemplateSet
-from ._base import Flag, RequestDate, RequestModel, Text40, Text50, Weight, checked_text, decoded_bytes, known_or_text
+from ._base import Base64Bytes, Flag, RequestDate, RequestModel, Text40, Text50, Weight, checked_text, known_or_text
 from .addresses import Address, Consignee, Shipper
 from .services import ParcelService, ShipmentService
 
@@ -220,9 +220,7 @@ class CustomContent(RequestModel):
     ``barcode``, or with ``barcode_content`` a value of the parcel.
     """
 
-    logo: Annotated[bytes, BeforeValidator(decoded_bytes), AfterValidator(_is_logo)] | None = Field(
-        default=None, serialization_alias="CustomerLogo", repr=False
-    )
+    logo: Annotated[Base64Bytes, AfterValidator(_is_logo)] | None = Field(default=None, serialization_alias="CustomerLogo", repr=False)
     barcode: Text40 | None = Field(default=None, serialization_alias="Barcode")
     barcode_content: BarcodeContentType | None = Field(default=None, serialization_alias="BarcodeContentType")
     barcode_type: BarcodeType | None = Field(default=None, serialization_alias="BarcodeType")

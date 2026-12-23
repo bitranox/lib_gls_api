@@ -81,4 +81,7 @@ is left out, so it does not cost you the rest: `created.unreadable_documents` co
 label. Compare `len(created.parcels)` with the parcels you asked for; `ship` on the command line
 does, and warns on stderr.
 
+To keep an answer, store `created.model_dump_json()` and read it with
+`CreatedShipment.model_validate_json(text)`. The files in it are ordinary base64.
+
 `custom_content=CustomContent(...)` adds a logo or your own barcode to GLS's label.
