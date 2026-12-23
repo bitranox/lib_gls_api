@@ -128,4 +128,3 @@ jobs:
         with:
           attestations: true
           skip-existing: true
-# Registers this workflow with GitHub.
