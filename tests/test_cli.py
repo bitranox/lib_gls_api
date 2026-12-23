@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -250,8 +251,13 @@ def test_a_day_is_a_date_and_nothing_else(argv: tuple[str, ...], day: str, tmp_p
 
     assert server.requests == []
     message = _envelope(capsys)["error"]["message"]
-    no_such_day = "day 30 must be in range" in message  # what a pickup says of 30 February
-    assert no_such_day if (argv[0], day) == ("pickup", "2027-02-30") else ("must be a date" in message and "YYYY-MM-DD" in message)
+    if (argv[0], day) == ("pickup", "2027-02-30"):  # a pickup says what Python says of 30 February, and that differs by version
+        with pytest.raises(ValueError, match="day") as no_such_day:
+            date.fromisoformat(day)
+        assert str(no_such_day.value) in message
+    else:
+        assert "must be a date" in message
+        assert "YYYY-MM-DD" in message
 
 
 @pytest.mark.parametrize(

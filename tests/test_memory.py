@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -26,6 +28,10 @@ if TYPE_CHECKING:
 PEAK = Path(__file__).with_name("peak_memory.py")
 CREATE = "create_shipment"
 
+# How many times its own size an answer may take. A build without the GIL needs more for every object:
+# measured up to 24.5 times there, and up to 13 times with the GIL. Without the bound it was 757 times.
+MOST = 30 if sysconfig.get_config_var("Py_GIL_DISABLED") else 20
+
 
 def _growth(case: str, mib: int) -> float:
     done = subprocess.run([sys.executable, str(PEAK), case, str(mib)], capture_output=True, encoding="utf-8", check=True, timeout=120)  # noqa: S603 - our own program
@@ -38,7 +44,7 @@ def _growth(case: str, mib: int) -> float:
     "case", ["rows, wrong type", "rows, empty", "rows, as many as allowed", "files, wrong type", "files, empty", "days, wrong type", "days, empty"]
 )
 def test_entries_that_do_not_fit_cost_memory_in_proportion(case: str, mib: int) -> None:
-    assert _growth(case, mib) < 20
+    assert _growth(case, mib) < MOST
 
 
 @pytest.mark.os_linux
@@ -155,7 +161,9 @@ def test_a_write_whose_answer_does_not_fit_into_memory_was_carried_out() -> None
     label = {"CreatedShipment": {"ParcelData": [{"TrackID": "ABCD1234"}], "PrintData": [{"Data": "A" * 60_000_000}]}}
     with running_server([answer(label)]) as server:
         program = _WITHOUT_MEMORY.format(tests=str(PEAK.parent), url=server.url, room=110_000_000)
-        done = subprocess.run([sys.executable, "-c", program], capture_output=True, encoding="utf-8", check=False, timeout=120)  # noqa: S603 - our own program
+        # A build without the GIL reserves 1 GiB of addresses at its start, and what fits in there passes the limit below.
+        env = {**os.environ, "MIMALLOC_ARENA_RESERVE": "0"}
+        done = subprocess.run([sys.executable, "-c", program], capture_output=True, encoding="utf-8", check=False, timeout=120, env=env)  # noqa: S603 - our own program
 
     assert (done.stdout, done.returncode) == ("CompletedButUnreadableError completed ORDER-1 ORDER-1B P-1 P-2\n", 0), done.stderr
 
