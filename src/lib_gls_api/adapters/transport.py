@@ -44,7 +44,7 @@ from ..domain.errors import (
     UnexpectedResponseError,
 )
 from ..domain.refusals import refusal_error
-from ..domain.text import loggable
+from ..domain.text import loggable, printable
 from .answers import read_refusal
 from .call_budget import call_budget
 
@@ -321,7 +321,7 @@ def _log_failed_write(request: OperationRequest, error: GlsError) -> None:
 
 
 def _named(request: OperationRequest) -> str:
-    return ", ".join(request.references) or "none given"
+    return printable(", ".join(request.references)) or "none given"
 
 
 def _is_unauthorized(error: GlsError) -> bool:

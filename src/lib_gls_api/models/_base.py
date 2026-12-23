@@ -42,7 +42,7 @@ from pydantic import (
 
 from ..adapters.wire import read_json
 from ..domain.errors import FieldProblem, RequestValueError, joined_problems, problem_line
-from ..domain.text import first_forbidden, shown_character
+from ..domain.text import first_forbidden, is_blank, shown_character
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -84,6 +84,7 @@ __all__ = [
     "as_items",
     "checked_text",
     "decoded_bytes",
+    "first_filled",
     "from_caller",
     "known_or_text",
     "model_fields",
@@ -206,7 +207,7 @@ def plain_number(value: Decimal | float) -> str:
         >>> plain_number(Decimal("12.50")), plain_number(48.2), plain_number(1e-05)
         ('12.50', '48.2', '0.00001')
     """
-    return format(value if isinstance(value, Decimal) else Decimal(repr(round(value, 10))), "f")
+    return format(value if isinstance(value, Decimal) else Decimal(repr(round(float(value), 10))), "f")
 
 
 def to_json_bytes(tree: Mapping[str, object]) -> bytes:
@@ -245,7 +246,7 @@ def checked_text(text: str) -> str:
         ...
         ValueError: holds ',', which GLS refuses (clean_text replaces it)
     """
-    if not text.strip():
+    if is_blank(text):
         raise ValueError("is blank")
     refused = first_forbidden(text)
     if refused is not None:
@@ -351,18 +352,18 @@ def known_or_text(kind: type[_E], *, check: Callable[[str], str] | None = None) 
     A plain pydantic union of the enum and ``str`` returns text for the known values too.
 
     Args:
-        kind: The known values.
+        kind: The known values; another letter case is the same value.
         check: Applied to a text that is no known value.
 
     Returns:
         The validator, for ``BeforeValidator``.
     """
-    members = {member.value: member for member in kind}
+    members = {member.value.casefold(): member for member in kind}
 
     def read(value: object) -> _E | str:
         if not isinstance(value, str):
             raise ValueError("must be a text")
-        found = members.get(str(value))
+        found = members.get(value.casefold())
         if found is not None:
             return found
         return str(value) if check is None else check(str(value))
@@ -500,6 +501,26 @@ def model_fields(model: type[BaseModel], fields: dict[str, object]) -> dict[str,
     for outer, inner in _known_paths(model).items():
         if isinstance(found.get(outer), dict):
             found[outer] = _spelled(cast("dict[str, object]", found[outer]), inner)
+    return found
+
+
+def first_filled(model: type[BaseModel], *areas: dict[str, object]) -> dict[str, object]:
+    """Return one JSON object for ``model`` out of several that may hold the same values.
+
+    Args:
+        model: The model.
+        *areas: The JSON objects; an earlier one wins.
+
+    Returns:
+        A new object with each value that is set, under one key per field.
+    """
+    found: dict[str, object] = {}
+    spelled = [model_fields(model, area) for area in areas]
+    for name, field in model.model_fields.items():
+        keys = [*_alias_keys(field.validation_alias), name]
+        filled = (area[key] for area in spelled for key in keys if area.get(key) not in (None, ""))
+        with contextlib.suppress(StopIteration):
+            found[keys[0]] = next(filled)
     return found
 
 

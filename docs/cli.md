@@ -39,6 +39,9 @@ Optional beside `shipment`: `printing`, `custom_content`, `return_options`. A se
 say with a `kind` field which one they are; [shipments.md](shipments.md#fixed-values) lists the
 kinds and their fields.
 
+`validate` sends only the shipment. It does not check `printing`, and it accepts a shipment without a
+reference, which `ship` refuses.
+
 ## For scripts
 
 Exit codes: `0` done or yes, `1` the call worked and the answer is no, `2` an error. The answer is no

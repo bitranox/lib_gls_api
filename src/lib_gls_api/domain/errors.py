@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from .text import printable
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -88,10 +90,6 @@ class FieldProblem:
         return f"{self.field}: {self.message}"
 
 
-def _printable(text: str) -> str:
-    return "".join(char if char.isprintable() else "?" for char in text[:300])
-
-
 def problem_line(location: Sequence[str | int], *, message: str, empty: str) -> FieldProblem:
     """Return the problem at ``location``, with both texts printable and bounded.
 
@@ -109,7 +107,7 @@ def problem_line(location: Sequence[str | int], *, message: str, empty: str) -> 
         >>> str(problem_line(("parcels", 0, "weight"), message="Field required", empty="<body>"))
         'parcels.0.weight: Field required'
     """
-    return FieldProblem(field=_printable(".".join(str(part) for part in location)) or empty, message=_printable(message))
+    return FieldProblem(field=printable(".".join(str(part) for part in location), longest=300) or empty, message=printable(message, longest=300))
 
 
 def joined_problems(problems: Sequence[FieldProblem]) -> str:
@@ -459,7 +457,7 @@ Do not repeat it before a person or your program has checked
             refusal: What GLS answered, when an answer arrived.
             hint: What helps to find out, such as a possible cause.
         """
-        named = ", ".join(references) or "none given"
+        named = printable(", ".join(references)) or "none given"
         added = f". {hint}" if hint else ""
         super().__init__(
             f"{operation}: it is not known whether GLS carried this out ({reason}). References: {named}. "

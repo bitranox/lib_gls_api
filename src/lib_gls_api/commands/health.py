@@ -9,6 +9,7 @@ from ..application.operations import HttpMethod, OperationRequest, OperationSpec
 from ..client import GlsClient
 from ..composition import create_transport
 from ..domain.errors import ApiError, AuthenticationError, GlsError, PermissionDeniedError, UnexpectedResponseError, UnknownPathError
+from ..domain.text import printable
 
 if TYPE_CHECKING:
     from ..adapters.transport import ShipItTransport
@@ -82,4 +83,4 @@ def _add_info(report: HealthReport, transport: ShipItTransport, *, path: str) ->
         report.skipped.append("info")
         return
     text = answer.body[: 4 * _LONGEST_INFO].decode("utf-8", errors="replace")[:_LONGEST_INFO]
-    report.data["info"] = "".join(char if char.isprintable() else "?" for char in text).strip()
+    report.data["info"] = printable(text).strip()

@@ -16,6 +16,7 @@ from pydantic import TypeAdapter, ValidationError
 from ..commands.partial import PartialError
 from ..composition import create_client
 from ..domain.errors import FieldProblem, GlsError, Outcome, RequestValueError, problem_line
+from ..domain.text import printable
 from ..models._base import RequestDate
 from ..typed_click import option
 from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, EXIT_YES, CliContext
@@ -157,7 +158,7 @@ def _attempt(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -
 
 def _print_result(name: str, result: Result, *, as_json: bool) -> None:
     for warning in result.warnings:
-        click.echo(f"warning: {_printable(warning)}", err=True)
+        click.echo(f"warning: {printable(warning)}", err=True)
     if as_json:
         _print_envelope(name, ok=True, data=result.data, skipped=result.skipped, error=None)
         return
@@ -212,7 +213,7 @@ def _report_failure(name: str, failed: _Failed, *, as_json: bool) -> None:
             _drop_stdout()
         else:
             return
-    click.echo(f"error: {_printable(str(failed.error['message']))}", err=True)
+    click.echo(f"error: {printable(str(failed.error['message']))}", err=True)
     for line in _lines(failed.data):
         click.echo(line, err=True)
 
@@ -224,11 +225,6 @@ def _print_envelope(command: str, *, ok: bool, data: object, skipped: Sequence[s
     click.echo(json.dumps(envelope, ensure_ascii=True))
 
 
-def _printable(text: str) -> str:
-    # Text from GLS or a file must not drive the terminal.
-    return "".join(char if char.isprintable() else "?" for char in text)
-
-
 def _lines(value: object, indent: str = "") -> list[str]:
     """Return JSON values as indented ``key: value`` lines; empty values are left out."""
     found: list[str] = []
@@ -237,16 +233,16 @@ def _lines(value: object, indent: str = "") -> list[str]:
     elif isinstance(value, list):
         pairs = [("-", item) for item in cast("list[object]", value)]
     else:
-        return [] if value is None else [indent + _printable(str(value))]
+        return [] if value is None else [indent + printable(str(value))]
     for label, item in pairs:
         if item is None or item in ("", [], {}):
             continue
         if isinstance(item, (dict, list)):
             below = _lines(cast("object", item), indent + "  ")
             if below:
-                found += [indent + _printable(label), *below]
+                found += [indent + printable(label), *below]
         else:
-            found.append(f"{indent}{_printable(label)} {_printable(str(item))}")
+            found.append(f"{indent}{printable(label)} {printable(str(item))}")
     return found
 
 

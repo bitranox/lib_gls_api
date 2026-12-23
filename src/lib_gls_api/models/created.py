@@ -18,8 +18,8 @@ from ._base import (
     Several,
     as_fields,
     as_items,
+    first_filled,
     known_or_text,
-    model_fields,
     report_unread,
 )
 
@@ -206,11 +206,8 @@ class ParcelData(AnswerModel):
     def _one_express_area(cls, value: Any) -> Any:
         """Fill the gaps of ``ExpressData`` from ``ExpressArea``."""
         fields = as_fields(value, "ExpressArea", "ExpressData")
-        area = model_fields(ExpressData, as_fields(fields.get("ExpressArea")))
-        if not area:
-            return value
-        data = {key: item for key, item in model_fields(ExpressData, as_fields(fields.get("ExpressData"))).items() if item not in (None, "")}
-        return {**fields, "ExpressData": {**area, **data}}
+        areas = [as_fields(fields.get(key)) for key in ("ExpressData", "ExpressArea")]
+        return {**fields, "ExpressData": first_filled(ExpressData, *areas)} if any(areas) else value
 
     @field_validator("barcodes", "routing", "express", "partner_data", "italy", "benelux", mode="before")
     @classmethod

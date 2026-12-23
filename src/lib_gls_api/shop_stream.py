@@ -55,6 +55,7 @@ class ParcelShopStream:
 
         Raises:
             GlsError: There is no successful answer.
+            OSError: The temporary file cannot be written, for example on a full disk.
         """
         download = self._transport.download(self._request)
         pieces = download.__enter__()

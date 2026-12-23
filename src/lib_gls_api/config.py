@@ -63,7 +63,12 @@ def _setting_text(value: object) -> object:
         return None
     if isinstance(value, bool):
         raise ValueError("was read as a true/false value; set it in a configuration file in quotes, or use the _file key for a secret")
-    return str(value) if isinstance(value, (int, float)) else value
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str) and any("\ud800" <= char <= "\udfff" for char in value):
+        # A byte the environment could not decode; the encoder's own error would quote the secret.
+        raise ValueError("is not valid UTF-8 text")
+    return value
 
 
 def _is_reachable_name(url: str, *, host: str) -> bool:
@@ -142,6 +147,8 @@ def _absolute(path: Path | None) -> Path | None:
     # A relative path would name another file in each working directory.
     if path is not None and not path.is_absolute():
         raise ValueError("must be an absolute path")
+    if path is not None and "\0" in str(path):
+        raise ValueError("holds a NUL character")
     return path
 
 

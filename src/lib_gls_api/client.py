@@ -20,7 +20,7 @@ from .application.handover import SendRecord
 from .builders import parcel_shipment
 from .cancellation import FailedCancellation, ShipmentCancellation, cancel_each
 from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestValueError, UnexpectedResponseError
-from .domain.text import loggable
+from .domain.text import loggable, printable
 from .models._base import (
     AnswerFormatError,
     CountryCode,
@@ -96,12 +96,18 @@ class ClientDefaults:
     printing: PrintingOptions = field(default_factory=ReturnLabels.pdf)
     max_shop_bytes: int = _ONE_MIB
 
+    def __post_init__(self) -> None:
+        """Refuse a limit no shop fits; each other default is checked with the call that uses it."""
+        if self.max_shop_bytes < 1:
+            raise ValueError("max_shop_bytes must be at least 1")
+
 
 class GlsClient:
     """The ShipIT API. One client may be used from several threads.
 
     Every method raises a subclass of :class:`GlsError`. For a write, ``error.outcome`` says
-    whether GLS may have carried it out.
+    whether GLS may have carried it out. Reading a list of parcel shops can also raise ``OSError``,
+    when the temporary file cannot be written.
     """
 
     def __init__(self, transport: GlsTransport, *, defaults: ClientDefaults | None = None) -> None:
@@ -351,7 +357,7 @@ class GlsClient:
             "%s: HTTP %d, but the answer cannot be read, outcome completed. References: %s",
             name,
             answer.status,
-            ", ".join(request.references) or "none given",
+            printable(", ".join(request.references)) or "none given",
         )
         raise CompletedButUnreadableError(name, problems=problems, references=request.references, body=answer.body)
 
