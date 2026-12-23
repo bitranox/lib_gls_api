@@ -26,7 +26,9 @@ description: Use when sending, labelling, cancelling or tracking a parcel with G
 Python 3.11 or newer: `uv add lib_gls_api`, or `uv tool install lib_gls_api` for the command alone.
 
 GLS gives you the address, the login and the contact ID. Put them into a configuration file. For one user on Linux
-that is `~/.config/lib_gls_api/config.toml`, for a service or the whole machine `/etc/lib_gls_api/config.toml`:
+that is `~/.config/lib_gls_api/config.toml`, for a service or the whole machine `/etc/lib_gls_api/config.toml`. On
+Windows: `%APPDATA%\bitranox\lib_gls_api\config.toml` for one user, `%ProgramData%\bitranox\lib_gls_api\config.toml`
+for the machine.
 
 ```toml
 [gls]

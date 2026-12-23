@@ -1,6 +1,7 @@
 # Command line
 
-`lib-gls-api [--profile NAME] [--traceback] COMMAND`. Each command has `--help`.
+`lib-gls-api [--profile NAME] [--traceback] COMMAND`. Each command has `--help`. `--profile` reads
+another set of configuration files: see [configuration.md](configuration.md#where-the-files-go).
 
 | Command                                              | Does                                                     |
 |------------------------------------------------------|----------------------------------------------------------|

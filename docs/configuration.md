@@ -15,6 +15,22 @@ The bundled file
 key, its default and its limits. For a key whose default is empty, an
 empty string means "not set"; every other key refuses it.
 
+## Where the files go
+
+| File        | Linux                                                                   | macOS                                                            | Windows                                           |
+|-------------|-------------------------------------------------------------------------|------------------------------------------------------------------|---------------------------------------------------|
+| application | `/etc/xdg/lib_gls_api/config.toml`, then `/etc/lib_gls_api/config.toml` | `/Library/Application Support/bitranox/lib_gls_api/config.toml`  | `%ProgramData%\bitranox\lib_gls_api\config.toml`  |
+| host        | `hosts/<hostname>.toml` in either application folder                    | `hosts/<hostname>.toml` in the application folder                | `hosts\<hostname>.toml` in the application folder |
+| user        | `~/.config/lib_gls_api/config.toml`                                     | `~/Library/Application Support/bitranox/lib_gls_api/config.toml` | `%APPDATA%\bitranox\lib_gls_api\config.toml`      |
+
+On Linux both application files are read, and `/etc/lib_gls_api` wins; `$XDG_CONFIG_HOME`, when set,
+stands for `~/.config`.
+
+`lib-gls-api --profile test ...` reads the files in the subfolder `profile/test/` of each of these
+folders, such as `~/.config/lib_gls_api/profile/test/config.toml`, **instead of** the files above. The
+bundled defaults, a `.env` found from the working directory and the environment apply as always.
+A profile without files is no error: its keys are just not set.
+
 ## Required
 
 | Key                                                               | Meaning                                                     |
