@@ -189,7 +189,7 @@ with create_client(load_settings()) as gls:
         except GlsError:  # NotFoundError included
             found = ()
         # found: the shipment exists; reprint each parcel by its track_id.
-        # fewer than you ordered: reprint those, and treat the rest as not found.
+        # fewer than you ordered: reprint those you have no label of, and treat the rest as not found.
         # not found: proves NOTHING. Park ORDER-5 for a person and go on with the next order.
         print("ORDER-5 needs a check", [parcel.track_id for parcel in found])
 ```
@@ -286,6 +286,8 @@ fi
 - `--json` prints `ok`, `command`, `data`, `skipped`, and `error` when it failed. `data.files` names the saved files.
 - With exit 0, read stderr too, and never ship again because of what it says: the shipment exists. `ship` warns there when
   GLS named fewer parcels than asked for, when a label file cannot be read, and when no file came although one was due.
+  Look for the parcel it did not name with `track --shipment-reference`, from the day of the shipment on. Reprint that
+  parcel when it is there; when it is not, a person decides. Leave the parcels whose labels you have alone.
   It does not notice a smaller number of files. With `--overwrite`, `ship` and `reprint` also warn when files of an
   earlier run are still in the folder: print only the files in `data.files`, never those.
 - `track --shipment-reference REF --from DAY --to DAY --json` gives a list, `.data[].track_id`; `[]` with exit 1 means
