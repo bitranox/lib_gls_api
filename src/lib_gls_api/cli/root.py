@@ -13,7 +13,10 @@ import rich_click as click
 
 from .. import __init__conf__
 from ..typed_click import option, version_option
+from . import shipments, tracking
 from .context import CLICK_CONTEXT_SETTINGS, CliContext, CliEnvironment
+from .health import health
+from .parcelshops import parcelshops
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
@@ -63,6 +66,10 @@ def cli(ctx: click.Context, *, profile: str | None, traceback: bool) -> None:
 def cli_info() -> None:
     """Print the package metadata; reads no configuration."""
     __init__conf__.print_info()
+
+
+for _command in (health, *shipments.COMMANDS, *tracking.COMMANDS, parcelshops):
+    cli.add_command(_command)
 
 
 def _bound(environment: CliEnvironment | None) -> click.Group:

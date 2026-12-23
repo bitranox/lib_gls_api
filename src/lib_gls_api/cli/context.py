@@ -3,6 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from ..config import get_config, load_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ..config import GlsSettings
 
 __all__ = ["CLICK_CONTEXT_SETTINGS", "EXIT_ERROR", "EXIT_NO", "EXIT_YES", "CliContext", "CliEnvironment"]
 
@@ -16,9 +24,19 @@ EXIT_ERROR = 2
 CLICK_CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
 
 
+def _layered_settings(profile: str | None) -> GlsSettings:
+    return load_settings(get_config(profile=profile))
+
+
 @dataclass(frozen=True, slots=True)
 class CliEnvironment:
-    """Where the commands get their settings and their client; tests hand in their own."""
+    """Where the commands get their settings; tests hand in their own.
+
+    Attributes:
+        load: Returns the settings of a profile.
+    """
+
+    load: Callable[[str | None], GlsSettings] = _layered_settings
 
 
 @dataclass(slots=True)
@@ -27,7 +45,7 @@ class CliContext:
 
     Attributes:
         profile: The configuration profile to read, or None.
-        environment: Where the commands get their settings and their client.
+        environment: Where the commands get their settings.
     """
 
     profile: str | None = None
