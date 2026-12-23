@@ -3,18 +3,27 @@
 Ports and adapters. An inner layer never imports an outer one; `import-linter` checks it
 (`[tool.importlinter]` in `pyproject.toml`). From the outside in:
 
-| Layer                | Holds                                                      |
-|----------------------|------------------------------------------------------------|
-| `cli`                | the command line: parsing, the JSON envelope, exit codes   |
-| `commands`           | what a command does beyond one client call, without click  |
-| `composition`        | builds a client from settings                              |
-| `labels`             | writes documents to files                                  |
-| `client`             | `GlsClient`: one method per operation                      |
-| `builders`           | shipments for the common cases                             |
-| `models`             | pydantic models of requests and answers                    |
-| `adapters`, `config` | HTTP, authentication, files, layered configuration         |
-| `application`        | what an operation is (`OperationSpec`), retry rules, ports |
-| `domain`             | errors, enumerations, text rules; no third-party imports   |
+| Layer                | Holds                                                              |
+|----------------------|--------------------------------------------------------------------|
+| `__main__`           | starts the command line for `python -m lib_gls_api`                |
+| `cli`                | the command line: parsing, the JSON envelope, exit codes           |
+| `typed_click`        | the few names of rich-click the command line uses, typed           |
+| `commands`           | what a command does beyond one client call, without click          |
+| `composition`        | builds a client from settings                                      |
+| `labels`             | writes documents to files                                          |
+| `client`             | `GlsClient`: one method per operation                              |
+| `builders`           | shipments for the common cases                                     |
+| `cancellation`       | cancels several parcels and says what became of each               |
+| `shop_stream`        | reads the parcel shops of a country one at a time                  |
+| `models`             | pydantic models of requests and answers                            |
+| `adapters`, `config` | HTTP, authentication, files, layered configuration                 |
+| `application`        | what an operation is (`OperationSpec`), retry rules, ports         |
+| `domain`             | errors, enumerations, text rules; none of the runtime dependencies |
+
+`builders`, `cancellation` and `shop_stream` are side by side: none imports another. The list is
+complete: a new module fails the check until it has a place. Three more contracts keep the runtime
+dependencies out of `domain` and `application`, the adapters and `httpx2` out of the client and the
+three modules below it (they know the `GlsTransport` port only), and click out of `commands`.
 
 ## The rules that shape it
 

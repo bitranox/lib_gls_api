@@ -241,20 +241,22 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Layers: the command line on top, the domain at the bottom"
 type = "layers"
+containers = ["lib_gls_api"]
+exhaustive = true  # a new module must be given its place here
 layers = [
-    "lib_gls_api.__main__",
-    "lib_gls_api.cli",
-    "lib_gls_api.typed_click",
-    "lib_gls_api.commands",
-    "lib_gls_api.composition",
-    "lib_gls_api.labels",
-    "lib_gls_api.client",
-    "lib_gls_api.builders | lib_gls_api.cancellation",
-    "lib_gls_api.models",
-    "lib_gls_api.adapters | lib_gls_api.config",
-    "lib_gls_api.application",
-    "lib_gls_api.domain",
-    "lib_gls_api.__init__conf__",
+    "__main__",
+    "cli",
+    "typed_click",
+    "commands",
+    "composition",
+    "labels",
+    "client",
+    "builders | cancellation | shop_stream",
+    "models",
+    "adapters | config",
+    "application",
+    "domain",
+    "__init__conf__",
 ]
 
 [[tool.importlinter.contracts]]
@@ -271,6 +273,25 @@ forbidden_modules = [
     "rich",
     "lib_cli_exit_tools",
 ]
+
+[[tool.importlinter.contracts]]
+name = "The client reaches GLS through the port, never through an adapter"
+type = "forbidden"
+source_modules = [
+    "lib_gls_api.client",
+    "lib_gls_api.shop_stream",
+    "lib_gls_api.cancellation",
+    "lib_gls_api.builders",
+]
+forbidden_modules = ["lib_gls_api.adapters", "httpx2"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The work behind a command does not know the command line"
+type = "forbidden"
+source_modules = ["lib_gls_api.commands"]
+forbidden_modules = ["rich_click", "click"]
+allow_indirect_imports = true
 
 [tool.pip-audit]
 # Vulnerability ids pip-audit should not fail on. Empty on purpose: as of 2.0.0 the
