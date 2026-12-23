@@ -13,10 +13,11 @@ description: Use when sending, labelling, cancelling or tracking a parcel with G
    GLS test system. To try something out, use `health` and `validate_shipment`. Create a shipment only when
    the user asked for that parcel to be sent.
 2. **Never repeat a call that ended with the outcome `unknown` or `completed`.** A second shipment is a
-   second paid parcel. See "When a call fails".
-3. **Give every shipment its own reference, never used before, and store it before the call.** It is the
-   only way to find a shipment whose answer got lost. Put no personal data into it: references are logged, and
-   some errors print them, when a write fails.
+   second paid parcel, and a new reference does not change that. See "When a call fails".
+3. **Give every shipment its own reference, never used for another one, and store it before the call.** It is the
+   only way to find a shipment whose answer got lost. After `refused` or `not_sent` nothing was created, so send
+   the corrected shipment with the same reference. Put no personal data into it: references are logged, and some
+   errors print them, when a write fails.
 4. **`end_of_day` closes the day for every shipper of the login and cannot be undone.** Run it only when
    the user asks for it.
 5. `reprint_parcel` cancels the old label. `update_parcel_weight`, `cancel_*` and `order_pickup` change
@@ -87,7 +88,8 @@ with create_client(load_settings()) as gls:
   pickup shipment, `NamedPrinters`, `DefaultPrinters` and `ReturnOptions(print_data=False)` give none.
   `created.unreadable_documents` counts files that could not be read.
 - **A reprint cancels the label in use.** Look at the saved files first, and reprint only a parcel that has no label.
-  Nothing in the answer says which parcel a file belongs to.
+  Nothing in the answer says which parcel a file belongs to: open the files and compare the printed labels with
+  `created.track_ids`. If that does not settle it, a person decides; do not reprint on a guess.
 
 A label that is lost, by TrackID and the day the parcel was created:
 

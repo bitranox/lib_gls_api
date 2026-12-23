@@ -20,8 +20,9 @@ written to the log, and some messages repeat them: put no personal data into a r
 
 A second shipment is a second paid parcel, so find out first what became of the first one:
 
-1. Give every shipment a reference of its own, never used before, and store it **before** the call.
-   Only then does a parcel found under this reference prove that the shipment was created.
+1. Give every shipment a reference of its own, never used for another one, and store it **before**
+   the call. Only then does a parcel found under this reference prove that the shipment was created.
+   After `refused` or `not_sent` nothing was created, so the corrected shipment keeps its reference.
 2. Search for the reference, with `find_parcels` or `parcel_details`. An `AmbiguousParcelError` from
    `parcel_details` means that several parcels have it: the shipment **exists**.
 3. **Finding nothing proves nothing.** GLS may report a parcel only after its end of day, or a few
