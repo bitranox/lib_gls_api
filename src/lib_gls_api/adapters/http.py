@@ -119,6 +119,13 @@ class _Spooled:
         result.close()
 
 
+def _client(verify: ssl.SSLContext, limits: httpx2.Limits) -> httpx2.Client:
+    # The mount wins over HTTP_PROXY and ALL_PROXY: through a proxy, plain http would hand the
+    # credential to it in clear text. https keeps the environment's proxy, which only tunnels it.
+    direct = httpx2.HTTPTransport(limits=limits)
+    return httpx2.Client(verify=verify, follow_redirects=False, limits=limits, mounts={"http://": direct})
+
+
 class HttpxSender:
     """Sends requests through two httpx2 clients, one of them without kept-alive connections."""
 
@@ -131,8 +138,8 @@ class HttpxSender:
         """
         self._connect_timeout = connect_timeout
         # Redirects would carry the credentials to another host.
-        self._kept = httpx2.Client(verify=verify, follow_redirects=False)
-        self._fresh = httpx2.Client(verify=verify, follow_redirects=False, limits=httpx2.Limits(max_keepalive_connections=0))
+        self._kept = _client(verify, httpx2.Limits(max_connections=100, max_keepalive_connections=20))
+        self._fresh = _client(verify, httpx2.Limits(max_connections=100, max_keepalive_connections=0))
 
     def close(self) -> None:
         """Close the pooled connections."""

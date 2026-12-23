@@ -25,13 +25,16 @@ _CODE = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 _FIELD = re.compile(r"[A-Za-z0-9_.\[\]|]{1,200}")
 _JAVA_TYPE = re.compile(r"Cannot deserialize value of type [`'\"]?([A-Za-z0-9_.$]{1,200})")
 
-#: The codes whose first argument is a value (a contact ID, a TrackID) and not the path of a field.
-_CODES_WITHOUT_FIELD = frozenset(GlsErrorCode) - {
-    GlsErrorCode.INVALID_FIELD_VALUE,
-    GlsErrorCode.MANDATORY_PARAMETER_NOT_SET,
-    GlsErrorCode.INVALID_SERVICE_SELECTION,
-    GlsErrorCode.NUMBER_EXCEEDS_LENGTH,
-}
+#: The codes whose first argument is the path of a field. Under any other code, a new one included,
+#: the argument can be a value, so it is not repeated.
+_CODES_WITH_FIELD = frozenset(
+    {
+        GlsErrorCode.INVALID_FIELD_VALUE,
+        GlsErrorCode.MANDATORY_PARAMETER_NOT_SET,
+        GlsErrorCode.INVALID_SERVICE_SELECTION,
+        GlsErrorCode.NUMBER_EXCEEDS_LENGTH,
+    }
+)
 
 
 def read_refusal(answer: RawResponse | SpooledResponse) -> Refusal:
@@ -81,7 +84,7 @@ def _args(text: str) -> tuple[str, ...]:
 
 
 def _field(code: GlsErrorCode | str, args: tuple[str, ...]) -> str | None:
-    if code in _CODES_WITHOUT_FIELD or not args or _FIELD.fullmatch(args[0]) is None:
+    if code not in _CODES_WITH_FIELD or not args or _FIELD.fullmatch(args[0]) is None:
         return None
     return args[0]
 

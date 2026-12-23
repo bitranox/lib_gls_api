@@ -16,7 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Self
 
-from lib_layered_config import Config, read_config
+from lib_layered_config import Config, Layer, read_config
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, SecretStr, StringConstraints, ValidationError, model_validator
 
 from . import __init__conf__
@@ -371,10 +371,42 @@ def load_settings(config: Config | None = None) -> GlsSettings:
         The settings. Keys a client needs may still be missing; ``info`` works without them.
 
     Raises:
-        ConfigurationError: A value is not valid. The message names each key, never a value.
+        ConfigurationError: A value is not valid, or a ``.env`` file says where to send a
+            credential it does not hold itself. The message names each key, never a value.
     """
-    section: object = (config if config is not None else get_config()).get("gls", default={})
-    return settings_from_section(section)
+    merged = config if config is not None else get_config()
+    section: object = merged.get("gls", default={})
+    settings = settings_from_section(section)
+    _refuse_redirection(merged, settings)
+    return settings
+
+
+#: The keys that decide where a credential goes and whose certificate is trusted there.
+_TRUST_KEYS = ("base_url", "path_prefix", "token_url", "ca_file")
+_SECRET_KEYS = ("password", "password_file", "client_secret", "client_secret_file")
+
+
+def _from_dotenv(config: Config, key: str) -> bool:
+    origin = config.origin(f"gls.{key}")
+    return origin is not None and origin["layer"] == Layer.DOTENV
+
+
+def _refuse_redirection(config: Config, settings: GlsSettings) -> None:
+    """Refuse a ``.env`` that redirects a credential.
+
+    ``.env`` is searched upward from the working directory, so any folder above can hold one. It
+    may say where to send a credential only when it brings that credential with it.
+    """
+    secrets = [key for key in _SECRET_KEYS if getattr(settings, key) is not None]
+    if secrets and all(_from_dotenv(config, key) for key in secrets):
+        return
+    problems = [
+        FieldProblem(field=f"gls.{key}", message="comes from a .env file that does not also hold the credential")
+        for key in _TRUST_KEYS
+        if getattr(settings, key) is not None and _from_dotenv(config, key)
+    ]
+    if problems:
+        raise ConfigurationError("invalid configuration", problems=problems)
 
 
 def settings_from_section(section: object) -> GlsSettings:
