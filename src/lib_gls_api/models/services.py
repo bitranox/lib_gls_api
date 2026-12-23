@@ -5,8 +5,6 @@ GLS writes a service as an object with one key that names it, holding an object 
 read from JSON; it is never sent.
 """
 
-from __future__ import annotations
-
 import re
 from typing import Annotated, ClassVar, Literal
 

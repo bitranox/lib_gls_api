@@ -1,7 +1,5 @@
 """Decides which GLS addresses the live tests may use; they create real parcels."""
 
-from __future__ import annotations
-
 import re
 import urllib.parse
 

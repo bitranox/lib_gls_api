@@ -1,12 +1,11 @@
 """Every value GLS fixes is an enum member; where GLS may add one, a new text passes as it is."""
 
-from __future__ import annotations
-
 import json
 import re
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, get_args
+from typing import Any, get_args
+lazy from enum import StrEnum
 
 import pytest
 from click.testing import CliRunner
@@ -38,11 +37,6 @@ from lib_gls_api import (
 from lib_gls_api.cli import cli
 from lib_gls_api.domain import enums
 from lib_gls_api.models._base import read_answer
-
-if TYPE_CHECKING:
-    from enum import StrEnum
-
-pytestmark = pytest.mark.os_agnostic
 
 TO = Address(name1="Erika Example", street="Sample Street 1", zip_code="1010", city="Vienna", country_code="AT")
 CLASSES: list[Any] = [kind for kind in (*get_args(ParcelService), *get_args(ShipmentService)) if kind is not NamedService]

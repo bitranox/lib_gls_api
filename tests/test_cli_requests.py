@@ -1,11 +1,10 @@
 """What is typed on the command line is what reaches GLS: every option, the day and the profile (review TD2, TD3)."""
 
-from __future__ import annotations
-
 import base64
 import json
 from datetime import date
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import PREFIX, FakeServer, Recorded, Reply, answer, make_settings, running_server
@@ -14,11 +13,6 @@ from lib_layered_config import Layer, deploy_config
 from lib_gls_api import PickupOrder, __init__conf__, create_client
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 CREATED = {
     "CreatedShipment": {

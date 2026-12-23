@@ -1,7 +1,5 @@
 """Ordering a driver who picks parcels up."""
 
-from __future__ import annotations
-
 from datetime import date
 from typing import Annotated
 

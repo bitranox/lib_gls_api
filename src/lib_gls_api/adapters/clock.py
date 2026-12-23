@@ -1,7 +1,5 @@
 """The real clock behind the :class:`~lib_gls_api.application.ports.Clock` port."""
 
-from __future__ import annotations
-
 import time
 
 __all__ = ["SystemClock"]

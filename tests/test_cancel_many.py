@@ -1,29 +1,21 @@
 """Cancelling several parcels: what is sent, when it stops, and what is known of each one afterwards."""
 
-from __future__ import annotations
-
 import json
 import logging
 import signal
-import sys
 import threading
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 from fake_gls import Behaviour, Hangup, Recorded, Silent, answer, make_settings, refusal, refusing_port, running_server, token
+lazy from fake_gls import FakeServer
 
 from lib_gls_api import Address, CreatedShipment, ParcelData, ParcelIdentifier, create_client
 from lib_gls_api.cancellation import cancel_each
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from fake_gls import FakeServer
-
-    from lib_gls_api import GlsSettings, ShipmentCancellation
-    from lib_gls_api.application.handover import SendRecord
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api import GlsSettings, ShipmentCancellation
+lazy from lib_gls_api.application.handover import SendRecord
 
 THREE = ("AAAA0001", "BBBB0002", "CCCC0003")
 CANCELLED = answer({"result": "CANCELLED"})
@@ -168,14 +160,12 @@ def test_the_command_cancels_a_parcel_named_twice_once() -> None:
         assert _run(make_settings(server), "cancel", "AAAA0001", "AAAA0001") == 0
 
 
-@pytest.mark.os_posix
 def test_an_interrupt_names_what_is_cancelled_what_is_not_known_and_what_was_never_sent(caplog: pytest.LogCaptureFixture) -> None:
     script: list[Behaviour] = [CANCELLED, REFUSED, BROKEN]
 
     def serve(_: Recorded) -> Behaviour:
         if script:
             return script.pop(0)
-        assert sys.platform != "win32"
         main_thread = threading.main_thread().ident
         assert main_thread is not None
         signal.pthread_kill(main_thread, signal.SIGINT)

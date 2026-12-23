@@ -1,13 +1,11 @@
 """Run a request that returns labels, and save them without losing the parcel numbers."""
 
-from __future__ import annotations
-
 import errno
 import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+lazy from collections.abc import Callable, Iterator, Sequence
 
 from ..domain.errors import FieldProblem, Outcome, RequestValueError
 from ..domain.text import loggable
@@ -17,12 +15,8 @@ from ..models.created import FILE_SUFFIXES
 from ..models.services import PickAndReturnService, PickAndShipService
 from ..models.shipments import ReturnLabels
 from .partial import PartialError
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Sequence
-
-    from ..models.created import CreatedShipment
-    from .requests import ShipRequest
+lazy from ..models.created import CreatedShipment
+lazy from .requests import ShipRequest
 
 __all__ = ["Expected", "LabelTarget", "LabelsNotSavedError", "shown_shipment"]
 

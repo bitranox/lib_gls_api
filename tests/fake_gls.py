@@ -5,8 +5,6 @@ patched. Each request is answered by the next scripted behaviour, or by a callab
 request, and every request is recorded.
 """
 
-from __future__ import annotations
-
 import gc
 import json
 import secrets
@@ -20,13 +18,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeVar
+from typing import Any, ClassVar, Protocol
+lazy import ssl
+lazy from collections.abc import Generator
 
 from lib_gls_api.config import GlsSettings
-
-if TYPE_CHECKING:
-    import ssl
-    from collections.abc import Generator
 
 __all__ = [
     "ACCEPT",
@@ -61,9 +57,6 @@ ACCEPT = "application/glsVersion1+json, application/json"
 
 class _Closeable(Protocol):
     def close(self) -> None: ...
-
-
-_C = TypeVar("_C", bound=_Closeable)
 
 
 @dataclass(frozen=True)
@@ -189,7 +182,7 @@ class FakeServer:
         """Serve in a background thread."""
         self._thread.start()
 
-    def owns(self, closeable: _C) -> _C:
+    def owns[C: _Closeable](self, closeable: C) -> C:
         """Close ``closeable`` (a transport talking to this server) when the server stops; return it."""
         self._owned.append(closeable)
         return closeable
@@ -293,9 +286,7 @@ def running_server(script: Script, *, port: int = 0, tls: ssl.SSLContext | None 
 
 def refusing_port() -> int:
     """Return a port nothing listens on, below the range the system hands out by itself."""
-    floor = 49152  # the Windows and macOS dynamic range starts here
-    if sys.platform.startswith("linux"):
-        floor = int(Path("/proc/sys/net/ipv4/ip_local_port_range").read_text(encoding="utf-8").split()[0])
+    floor = int(Path("/proc/sys/net/ipv4/ip_local_port_range").read_text(encoding="utf-8").split()[0])
     # At random: tests of other workers and other test runs look for one at the same time.
     for _ in range(100):
         port = 10000 + secrets.randbelow(floor - 10000)

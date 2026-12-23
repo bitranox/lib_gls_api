@@ -1,9 +1,8 @@
 """Values at the edge: invisible characters, odd spellings, and settings no request could carry."""
 
-from __future__ import annotations
-
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import Hangup, make_settings, running_server
@@ -17,11 +16,6 @@ from lib_gls_api.models._base import checked_text, plain_number
 from lib_gls_api.models.created import ParcelData
 from lib_gls_api.models.operations import Cancellation
 from lib_gls_api.models.services import NamedService
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 # Named by code point: the characters themselves would not show in this file.
 ZERO_WIDTH_SPACE = chr(0x200B)

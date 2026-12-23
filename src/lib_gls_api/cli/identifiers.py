@@ -1,14 +1,10 @@
 """The options that name a parcel."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Callable, Mapping
 
 from ..models.operations import ParcelIdentifier
 from ..typed_click import option
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
 
 __all__ = ["identifier", "identifier_options"]
 

@@ -1,18 +1,12 @@
 """Cancel several parcels and say what became of each, also when some failed."""
 
-from __future__ import annotations
-
 from collections import Counter
-from typing import TYPE_CHECKING
+lazy from collections.abc import Sequence
 
 from ..domain.errors import Outcome
 from .partial import PartialError
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
-
-    from ..cancellation import FailedCancellation, ShipmentCancellation
-    from ..client import GlsClient
+lazy from ..cancellation import FailedCancellation, ShipmentCancellation
+lazy from ..client import GlsClient
 
 __all__ = ["NotAllCancelledError", "cancel_all"]
 

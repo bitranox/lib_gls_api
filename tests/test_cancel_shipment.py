@@ -1,21 +1,14 @@
 """Cancelling every parcel of a shipment: GLS knows only one parcel at a time."""
 
-from __future__ import annotations
-
 import json
-from typing import TYPE_CHECKING
 
 import pytest
 from fake_gls import PREFIX, answer, make_settings, refusal, running_server
+lazy from fake_gls import FakeServer
 
 from lib_gls_api import CreatedShipment, ParcelData, RequestValueError, create_client
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from fake_gls import FakeServer
-
-pytestmark = pytest.mark.os_agnostic
 
 FIRST = {"TrackID": "AAAA0001", "result": "CANCELLED"}
 SECOND = {"TrackID": "BBBB0002", "result": "CANCELLATION_PENDING"}

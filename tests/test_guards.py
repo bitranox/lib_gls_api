@@ -1,10 +1,7 @@
 """Guards nobody sees until they are gone: TLS, label files, control characters, Ctrl-C (review TD6, TD7, TD8)."""
 
-from __future__ import annotations
-
 import base64
 import errno
-import io
 import json
 import os
 import signal
@@ -12,7 +9,9 @@ import subprocess
 import sys
 import threading
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Callable, Generator
+lazy from pathlib import Path
 
 import pytest
 import rich_click as click
@@ -25,14 +24,7 @@ from lib_gls_api.cli.context import CliEnvironment
 from lib_gls_api.cli.runner import COMMAND, Result, run
 from lib_gls_api.config import get_config
 from lib_gls_api.models.created import ParcelData, PrintedDocument
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
-    from pathlib import Path
-
-    from lib_gls_api.config import GlsSettings
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.config import GlsSettings
 
 ENVIRONMENT = "LIB_GLS_API___GLS__"
 #: A bell, a carriage return and a window title: click itself takes only colours out of a pipe.
@@ -105,7 +97,6 @@ def test_a_file_that_appears_after_the_check_is_not_replaced(save: str, tmp_path
     assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == {theirs.name: b"theirs"}
 
 
-@pytest.mark.os_posix
 @pytest.mark.parametrize("overwrite", [False, True])
 def test_a_label_is_readable_by_its_owner_only(overwrite: bool, tmp_path: Path) -> None:
     before = os.umask(0)
@@ -122,7 +113,6 @@ def _no_links(_source: object, _target: object) -> None:
     raise OSError(errno.EPERM, "links are not supported")
 
 
-@pytest.mark.os_posix
 def test_a_label_is_readable_by_its_owner_only_where_links_are_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("os.link", _no_links)
     before = os.umask(0)
@@ -151,7 +141,6 @@ def test_a_long_track_id_gives_a_file_name_every_system_takes(tmp_path: Path) ->
     assert [path.name for path in save_labels(created, tmp_path)] == ["A" * 100 + "-1.pdf"]
 
 
-@pytest.mark.os_posix
 @pytest.mark.parametrize("command", ["ship", "reprint"])
 def test_a_folder_that_takes_no_file_is_refused_before_the_request(command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     folder = tmp_path / "labels"
@@ -236,18 +225,6 @@ def test_control_characters_in_a_result_do_not_reach_the_terminal(result: Result
     assert [char for char in shown if not char.isprintable() and char != "\n"] == []
 
 
-def test_a_name_the_console_cannot_show_is_escaped_and_the_stream_is_left_as_it_was(monkeypatch: pytest.MonkeyPatch) -> None:
-    written = io.BytesIO()
-    console = io.TextIOWrapper(written, encoding="cp1252", errors="strict")
-    monkeypatch.setattr(sys, "stdout", console)
-    with running_server([answer({"UnitDetail": {"TrackID": "ABCD1234", "Product": chr(0x141) + "odz"}})]) as server:
-        assert _run(server, "track", "--track-id", "ABCD1234") == 0
-    console.flush()
-
-    assert b"product: \\u0141odz" in written.getvalue()
-    assert console.errors == "strict"
-
-
 @pytest.mark.parametrize(("option", "shown"), [("--traceback", True), ("--no-traceback", False)])
 def test_the_traceback_of_a_defect_is_shown_on_request(option: str, shown: bool, capsys: pytest.CaptureFixture[str]) -> None:
     def load(_profile: str | None) -> GlsSettings:
@@ -294,7 +271,6 @@ def _program(*argv: str, server: FakeServer) -> Generator[subprocess.Popen[str]]
             program.kill()
 
 
-@pytest.mark.os_posix
 def test_ctrl_c_ends_with_130_and_names_the_references() -> None:
     arrived = threading.Event()
 

@@ -1,14 +1,12 @@
 """The package metadata: ``pyproject.toml`` and ``__init__conf__`` agree, and ``info`` prints them."""
 
-from __future__ import annotations
-
 import runpy
 import tomllib
 from pathlib import Path
 from typing import Any
 
-import pytest
 from pydantic import BaseModel
+lazy import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT_PATH = PROJECT_ROOT / "pyproject.toml"
@@ -192,7 +190,6 @@ def _load_init_conf_module(init_conf_path: Path) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.os_agnostic
 def test_when_print_info_runs_it_lists_every_field(capsys: pytest.CaptureFixture[str]) -> None:
     pyproject = _load_pyproject()
     init_conf_path = _resolve_init_conf_path(pyproject)
@@ -210,7 +207,6 @@ def test_when_print_info_runs_it_lists_every_field(capsys: pytest.CaptureFixture
         assert f"{label}" in captured
 
 
-@pytest.mark.os_agnostic
 def test_the_metadata_constants_match_the_project() -> None:
     pyproject = _load_pyproject()
     init_conf_path = _resolve_init_conf_path(pyproject)

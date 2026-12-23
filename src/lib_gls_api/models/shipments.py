@@ -1,7 +1,5 @@
 """A shipment, its parcels, and how its labels are made."""
 
-from __future__ import annotations
-
 import re
 from typing import Annotated, Literal
 from uuid import UUID

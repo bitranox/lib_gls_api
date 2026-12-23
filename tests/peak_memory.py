@@ -4,8 +4,6 @@ The high-water mark of the process is reset just before the reading, so what was
 not hide anything. Linux only.
 """
 
-from __future__ import annotations
-
 import base64
 import contextlib
 import ctypes

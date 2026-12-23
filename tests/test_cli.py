@@ -1,11 +1,10 @@
 """The command line against a real HTTP server: envelope, exit codes, files and refusals."""
 
-from __future__ import annotations
-
 import base64
 import json
 from datetime import date
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 import rich_click as click
@@ -15,13 +14,7 @@ from lib_layered_config import InvalidFormatError
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliContext, CliEnvironment
 from lib_gls_api.cli.runner import COMMAND, Result, client_of, run
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from lib_gls_api.config import GlsSettings
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.config import GlsSettings
 
 PDF = b"%PDF-1.4 label"
 CREATED = {

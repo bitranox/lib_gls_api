@@ -1,7 +1,5 @@
 """The fixed values of the ShipIT API, spelled on the wire as the members' values."""
 
-from __future__ import annotations
-
 from enum import StrEnum
 
 __all__ = [

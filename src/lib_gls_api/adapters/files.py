@@ -1,17 +1,13 @@
 """Replace a file whole: write a temporary file beside it, then rename it over the target."""
 
-from __future__ import annotations
-
 import contextlib
 import errno
 import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, BinaryIO
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
+from typing import BinaryIO
+lazy from collections.abc import Iterable
 
 __all__ = ["atomic_create", "atomic_write", "refuse_existing"]
 
@@ -30,12 +26,9 @@ def atomic_write(target: Path, *, chunks: Iterable[bytes]) -> None:
     """Write ``chunks`` to ``target`` through a temporary file beside it.
 
     The temporary file (``.<target name>.<random>.tmp``) gets a fresh random name and is
-    created exclusively (never through a link someone planted). On POSIX it is mode 0600,
-    readable by its owner only, and the replaced target takes that mode. On Windows the mode
-    sets no access list: the file takes its folder's, on every Python release.
-    Two writes of one target never mix their bytes; on Windows, a write whose replace meets
-    another write's replace of the same target raises ``PermissionError`` and leaves the
-    other's complete file in place. A failure leaves the previous target untouched and no
+    created exclusively (never through a link someone planted). It is mode 0600, readable by its
+    owner only, and the replaced target takes that mode.
+    Two writes of one target never mix their bytes. A failure leaves the previous target untouched and no
     temporary file behind. The content is on the disk before the target carries its name, so a
     power cut leaves the old file or the new one, never an empty one.
 
@@ -92,8 +85,7 @@ def atomic_create(target: Path, *, chunks: Iterable[bytes]) -> None:
 
 
 def _temporary(target: Path) -> tuple[Path, int]:
-    # mkstemp: O_CREAT | O_EXCL (O_NOFOLLOW where the OS has it), binary, mode 0600, a random
-    # name; each write, also of one target from two threads, writes its own file.
+    # mkstemp: O_CREAT | O_EXCL | O_NOFOLLOW, mode 0600, a random name; each write, also of one target from two threads, writes its own file.
     handle, name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
     return Path(name), handle
 
@@ -111,10 +103,9 @@ def _to_disk(out: BinaryIO) -> None:
 
 
 def _keep_name(folder: Path) -> None:
-    """Write the folder's entries to the disk where the system allows it.
+    """Write the folder's entries to the disk where the file system allows it.
 
-    The file itself is complete by now, so a system that cannot do this (Windows opens no folder)
-    is no failure.
+    The file itself is complete by now, so a file system that refuses to sync a folder is no failure.
     """
     with contextlib.suppress(OSError):
         handle = os.open(folder, os.O_RDONLY)
@@ -125,7 +116,7 @@ def _keep_name(folder: Path) -> None:
 
 
 def _copy_into_new(source: Path, target: Path) -> None:
-    handle = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    handle = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     complete = False
     try:
         with os.fdopen(handle, "wb") as out, source.open("rb") as data:

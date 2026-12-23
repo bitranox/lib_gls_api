@@ -1,15 +1,11 @@
 """The table of operations, the retry policy and the call budget."""
 
-from __future__ import annotations
-
 import pytest
 from fake_gls import FakeClock
 
 from lib_gls_api.adapters.call_budget import CallBudget, active_budget, call_budget
 from lib_gls_api.application.operations import OPERATIONS, HttpMethod, HttpRequest, OperationRequest, RawResponse
 from lib_gls_api.application.retry import RetryPolicy
-
-pytestmark = pytest.mark.os_agnostic
 
 WRITES = {"create_shipment", "cancel_parcel", "end_of_day", "update_parcel_weight", "reprint_parcel", "order_pickup"}
 

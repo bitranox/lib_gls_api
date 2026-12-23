@@ -1,7 +1,5 @@
 """Answers become models: tolerant beside a TrackID, strict where a caller cannot do without."""
 
-from __future__ import annotations
-
 import base64
 import json
 import logging
@@ -18,8 +16,6 @@ from lib_gls_api.models.operations import AllowedServices, Cancellation, EndOfDa
 from lib_gls_api.models.parcelshops import ParcelShop, ParcelShops, TimeSpan
 from lib_gls_api.models.pickups import PickupConfirmation
 from lib_gls_api.models.tracking import ParcelDetails, ProofOfDelivery, TrackedParcels
-
-pytestmark = pytest.mark.os_agnostic
 
 PDF = b"%PDF-1.4 sample"
 ADDRESS = {"Name1": "Erika Example, 2nd floor", "CountryCode": "AT", "ZIPCode": "1010", "City": "Vienna", "Street": "Sample Street 1", "eMail": "e@example.com"}

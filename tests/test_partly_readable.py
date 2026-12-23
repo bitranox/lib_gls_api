@@ -1,11 +1,10 @@
 """A parcel exists once GLS has answered: what can be read of an answer reaches the caller, and what cannot is said."""
 
-from __future__ import annotations
-
 import base64
 import json
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import answer, make_settings, running_server
@@ -16,13 +15,7 @@ from lib_gls_api.cli.context import CliEnvironment
 from lib_gls_api.models._base import read_answer
 from lib_gls_api.models.operations import EndOfDayReport, ValidationReport
 from lib_gls_api.models.tracking import ParcelDetails, TrackedParcels
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from lib_gls_api.models._base import AnswerModel
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.models._base import AnswerModel
 
 PDF = b"%PDF-1.4 label"
 FILE = {"Data": base64.b64encode(PDF).decode(), "LabelFormat": "PDF"}

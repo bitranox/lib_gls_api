@@ -1,17 +1,13 @@
 """The request file of ``ship`` and ``validate``."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
+lazy from typing import BinaryIO
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..domain.errors import FieldProblem, RequestValueError
 from ..models._base import from_caller
 from ..models.shipments import CustomContent, PrintingOptions, ReturnOptions, Shipment
-
-if TYPE_CHECKING:
-    from typing import BinaryIO
 
 __all__ = ["ShipRequest", "read_request"]
 

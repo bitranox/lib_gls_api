@@ -62,8 +62,6 @@ authoritative list; the table below is the everyday subset.
    doctests in the source modules), ShellCheck and PSScriptAnalyzer where the project has shell or
    PowerShell scripts, and a check that no `subprocess` or `asyncio` call passes an `env=` that drops
    the caller's environment.
-3. Last, because `[tool.ci].os` lists a Windows runner, the test suite on a Windows host, when bmk
-   is configured with one.
 
 It runs against the project `.venv`, which bmk syncs first.
 
@@ -108,8 +106,7 @@ message.
 Workflows live under `.github/workflows/` and are managed by the shared
 `default_cicd_public` template. Do not edit them in this repo.
 
-- `default_cicd_public.yml` - lint, type-check and test across `ubuntu-latest` and
-  `windows-latest`, CPython 3.11 through 3.15 and the free-threaded builds of 3.14 and 3.15, then
+- `default_cicd_public.yml` - lint, type-check and test on `ubuntu-latest` with CPython 3.15, then
   build. It runs nightly and when started by
   hand (`workflow_dispatch`, or `make ship ARGS=--ci`); a push or a pull request starts no run.
 - `default_release_public.yml` - on a pushed tag matching `v*`, or when started by hand, build and

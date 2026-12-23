@@ -5,17 +5,13 @@ A structured refusal has an empty body and is told in three headers: ``error`` (
 field). An unstructured one is the text of a Java exception in the body.
 """
 
-from __future__ import annotations
-
 import re
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from ..domain.enums import GlsErrorCode
 from ..domain.errors import Refusal
 from .wire import read_json
-
-if TYPE_CHECKING:
-    from ..application.operations import RawResponse, SpooledResponse
+lazy from ..application.operations import RawResponse, SpooledResponse
 
 __all__ = ["read_refusal"]
 

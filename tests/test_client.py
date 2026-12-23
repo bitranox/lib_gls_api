@@ -1,7 +1,5 @@
 """The client against a real HTTP server: each operation's request, its answer, and its errors."""
 
-from __future__ import annotations
-
 import json
 import logging
 import subprocess
@@ -10,7 +8,8 @@ import traceback
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Callable
 
 import pytest
 from fake_gls import PREFIX, Behaviour, FakeServer, Recorded, Reply, answer, make_settings, refusal, running_server
@@ -58,11 +57,6 @@ from lib_gls_api import (
     shop_return_shipment,
 )
 from lib_gls_api.application.operations import OPERATIONS
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-pytestmark = pytest.mark.os_agnostic
 
 DAY = date(2027, 1, 4)
 CREATED = {"CreatedShipment": {"ParcelData": [{"TrackID": "ABCD1234"}, {"TrackID": "EFGH5678"}], "PrintData": [{"Data": "JVBERg==", "LabelFormat": "PDF"}]}}

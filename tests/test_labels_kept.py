@@ -1,13 +1,13 @@
 """The command line is the only holder of the label bytes, so it keeps each file it could save and names what is missing."""
 
-from __future__ import annotations
-
 import base64
 import json
+import resource
 import shutil
-import sys
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Generator
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import Behaviour, Recorded, answer, make_settings, running_server
@@ -16,12 +16,6 @@ from lib_gls_api import CreatedShipment, save_labels
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
 from lib_gls_api.commands.labels import Expected, LabelsNotSavedError, LabelTarget
-
-if TYPE_CHECKING:
-    from collections.abc import Generator
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 TRACKS = ("AAAA0001", "BBBB0002", "CCCC0003")
 SMALL = b"%PDF-1.7 small"
@@ -127,9 +121,6 @@ def test_any_failure_after_the_answer_still_names_the_parcels_and_the_saved_file
 @contextmanager
 def _files_no_longer_than(size: int) -> Generator[None]:
     """Let a write past ``size`` bytes fail, as on a full disk."""
-    assert sys.platform != "win32"
-    import resource
-
     soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
     resource.setrlimit(resource.RLIMIT_FSIZE, (size, hard))
     try:
@@ -138,7 +129,6 @@ def _files_no_longer_than(size: int) -> Generator[None]:
         resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
 
 
-@pytest.mark.os_posix
 def test_a_disk_that_fills_up_costs_only_the_labels_that_do_not_fit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with _files_no_longer_than(100_000):
         assert _ship(tmp_path, answer(_created(SMALL, SMALL, BIG))) == 2
@@ -149,7 +139,6 @@ def test_a_disk_that_fills_up_costs_only_the_labels_that_do_not_fit(tmp_path: Pa
     assert "reprint --track-id CCCC0003" in found["error"]["message"]
 
 
-@pytest.mark.os_posix
 def test_the_library_still_saves_all_or_nothing(tmp_path: Path) -> None:
     created = CreatedShipment.model_validate(_created(SMALL, SMALL, BIG)["CreatedShipment"])
     with _files_no_longer_than(100_000), pytest.raises(OSError, match="too large"):

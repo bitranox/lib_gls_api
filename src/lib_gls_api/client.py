@@ -5,13 +5,13 @@ answer into a model. After a write whose answer cannot be read it raises
 :class:`CompletedButUnreadableError`: GLS carried it out, so it must not be sent again.
 """
 
-from __future__ import annotations
-
 import logging
 from dataclasses import dataclass, field
-from datetime import date  # noqa: TC003 - part of the public signatures
-from decimal import Decimal  # noqa: TC003 - part of the public signatures
-from typing import TYPE_CHECKING, TypeVar
+lazy from collections.abc import Callable, Sequence
+lazy from datetime import date
+lazy from decimal import Decimal
+lazy from types import TracebackType
+lazy from typing import Self
 
 from pydantic import TypeAdapter
 
@@ -44,28 +44,20 @@ from .models.services import ShopId
 from .models.shipments import ReturnLabels, Shipment
 from .models.tracking import ParcelDetails, ProofOfDelivery, TrackedParcels
 from .shop_stream import ParcelShopStream
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
-    from types import TracebackType
-    from typing import Self
-
-    from .application.ports import GlsTransport
-    from .models._base import RequestModel, WeightInput
-    from .models.addresses import Address, Consignee, Place
-    from .models.operations import ParcelIdentifier
-    from .models.parcelshops import AddressSearch, LocationSearch
-    from .models.pickups import PickupOrder
-    from .models.services import ShipmentService
-    from .models.shipments import CustomContent, PrintingOptions, ReturnOptions
-    from .models.tracking import TrackedParcel
+lazy from .application.ports import GlsTransport
+lazy from .models._base import RequestModel, WeightInput
+lazy from .models.addresses import Address, Consignee, Place
+lazy from .models.operations import ParcelIdentifier
+lazy from .models.parcelshops import AddressSearch, LocationSearch
+lazy from .models.pickups import PickupOrder
+lazy from .models.services import ShipmentService
+lazy from .models.shipments import CustomContent, PrintingOptions, ReturnOptions
+lazy from .models.tracking import TrackedParcel
 
 __all__ = ["ClientDefaults", "GlsClient", "ParcelShopStream"]
 
 _logger = logging.getLogger("lib_gls_api")
 
-_T = TypeVar("_T")
-_M = TypeVar("_M", bound=AnswerModel)
 
 _DAY: TypeAdapter[date] = TypeAdapter(RequestDate)
 _WEIGHT: TypeAdapter[Decimal] = TypeAdapter(Weight)
@@ -335,7 +327,7 @@ class GlsClient:
     def _shops(self, spec: api.OperationSpec, search: RequestModel) -> tuple[ParcelShop, ...]:
         return self._read(api.OperationRequest(spec, body=to_json_bytes(search.wire())), _reader(ParcelShops)).shops
 
-    def _read(self, request: api.OperationRequest, read: Callable[[bytes], _T]) -> _T:
+    def _read[T](self, request: api.OperationRequest, read: Callable[[bytes], T]) -> T:
         answer = self._transport.call(request)
         try:
             return read(answer.body)
@@ -344,9 +336,9 @@ class GlsClient:
         # Raised outside the handler: the cause would keep the values of the answer.
         raise UnexpectedResponseError(request.spec.name, problems=problems)
 
-    def _write(
-        self, request: api.OperationRequest, read: Callable[[bytes], _T], *, track_ids: Callable[[_T], Sequence[str]], record: SendRecord | None = None
-    ) -> _T:
+    def _write[T](
+        self, request: api.OperationRequest, read: Callable[[bytes], T], *, track_ids: Callable[[T], Sequence[str]], record: SendRecord | None = None
+    ) -> T:
         answer = self._transport.call(request, record=record)
         name = request.spec.name
         try:
@@ -365,7 +357,7 @@ class GlsClient:
         raise CompletedButUnreadableError(name, problems=problems, references=request.references, body=answer.body)
 
 
-def _reader(kind: type[_M], *, key: str | None = None) -> Callable[[bytes], _M]:
+def _reader[M: AnswerModel](kind: type[M], *, key: str | None = None) -> Callable[[bytes], M]:
     return lambda body: read_answer(kind, body, key=key)
 
 
@@ -399,5 +391,5 @@ def _named(track_ids: Sequence[str]) -> str:
     return ", ".join(map(loggable, track_ids[:_MOST_NAMED])) + (f" and {more} more" if more > 0 else "") or "none"
 
 
-def _checked(spec: api.OperationSpec, kind: TypeAdapter[_T], value: object, *, name: str) -> _T:
+def _checked[T](spec: api.OperationSpec, kind: TypeAdapter[T], value: object, *, name: str) -> T:
     return from_caller(spec.name, lambda: kind.validate_python(value), name=name)

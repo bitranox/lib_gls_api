@@ -1,7 +1,5 @@
 """One invented address, as a caller writes it and as GLS receives it."""
 
-from __future__ import annotations
-
 from typing import Any
 
 from lib_gls_api import Address

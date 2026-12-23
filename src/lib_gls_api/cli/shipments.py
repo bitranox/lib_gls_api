@@ -1,9 +1,7 @@
 """The commands on shipments: ship, validate, cancel, reprint, weight, services, end of day, pickup."""
 
-from __future__ import annotations
-
 from decimal import Decimal
-from typing import TYPE_CHECKING
+lazy from typing import BinaryIO
 
 import rich_click as click
 
@@ -17,11 +15,7 @@ from ..models.shipments import ReturnLabels
 from ..typed_click import PLAIN_INT, argument, option
 from .identifiers import identifier, identifier_options
 from .runner import COMMAND, Result, client_of, day_of, json_option, run
-
-if TYPE_CHECKING:
-    from typing import BinaryIO
-
-    from ..models.operations import ParcelIdentifier
+lazy from ..models.operations import ParcelIdentifier
 
 __all__ = ["COMMANDS"]
 

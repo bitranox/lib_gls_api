@@ -3,20 +3,14 @@
 Rules about today's date, the country or the contract stay with GLS.
 """
 
-from __future__ import annotations
-
 from decimal import Decimal
-from typing import TYPE_CHECKING
+lazy from collections.abc import Iterator
 
 from ..domain.enums import Carrier, LabelFormat, ServiceName, TemplateSet
 from ..domain.errors import FieldProblem
 from .services import NamedService, PickAndReturnService, PickAndShipService
 from .shipments import ReturnLabels
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-    from .shipments import CustomContent, PrintingOptions, Shipment
+lazy from .shipments import CustomContent, PrintingOptions, Shipment
 
 __all__ = ["printing_problems", "reference_problems", "shipment_problems"]
 

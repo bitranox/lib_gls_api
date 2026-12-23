@@ -1,18 +1,11 @@
 """Saving labels: names, no overwriting, nothing half done."""
 
-from __future__ import annotations
-
 import base64
-from typing import TYPE_CHECKING
+lazy from pathlib import Path
 
 import pytest
 
 from lib_gls_api import CreatedShipment, PrintedDocument, ProofOfDelivery, clean_text, save_document, save_labels
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 PDF = b"%PDF-1.4 sample"
 PNG = b"\x89PNG\r\n\x1a\nsample"

@@ -1,7 +1,5 @@
 """One decision between a caller and its worker: does the request leave, or did the caller give up first?"""
 
-from __future__ import annotations
-
 import threading
 
 __all__ = ["Handover", "SendRecord"]

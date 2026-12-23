@@ -8,8 +8,6 @@ Signal handling, the rendering of an unexpected exception and its exit code are 
 ``lib_cli_exit_tools``.
 """
 
-from __future__ import annotations
-
 from .root import cli, main
 
 __all__ = ["cli", "main"]

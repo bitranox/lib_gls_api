@@ -1,17 +1,12 @@
 """Prove that the URL, the prefix and the credentials work, without changing anything at GLS."""
 
-from __future__ import annotations
-
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
 
 from ..application.operations import OperationRequest, version_page
 from ..client import GlsClient
 from ..domain.errors import ApiError, AuthenticationError, GlsError, PermissionDeniedError, UnexpectedResponseError, UnknownPathError
 from ..domain.text import printable
-
-if TYPE_CHECKING:
-    from ..application.ports import GlsTransport
+lazy from ..application.ports import GlsTransport
 
 __all__ = ["HealthReport", "check_health"]
 

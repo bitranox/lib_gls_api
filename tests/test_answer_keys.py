@@ -1,10 +1,10 @@
 """An answer means the same whatever the letter case of its keys: GLS's samples and specification differ."""
 
-from __future__ import annotations
-
 import json
 from datetime import date
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
+lazy from collections.abc import Callable
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import Reply, answer, make_settings, running_server
@@ -17,14 +17,7 @@ from lib_gls_api.models.operations import AllowedServices, Cancellation, EndOfDa
 from lib_gls_api.models.parcelshops import ParcelShop, ParcelShops
 from lib_gls_api.models.pickups import PickupConfirmation
 from lib_gls_api.models.tracking import ParcelDetails, ProofOfDelivery, TrackedParcels
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from pathlib import Path
-
-    from lib_gls_api.models._base import AnswerModel
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.models._base import AnswerModel
 
 ADDRESS = {"Name1": "Example", "ZIPCode": "1010", "eMail": "shop@example.com"}
 SPAN = {"From": 25200000, "To": 61200000}

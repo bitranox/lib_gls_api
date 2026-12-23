@@ -1,12 +1,7 @@
 """The root command group with the global options, ``info``, and the entry point :func:`main`."""
 
-from __future__ import annotations
-
-import codecs
-import contextlib
 import copy
-import sys
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+lazy from collections.abc import Sequence
 
 import lib_cli_exit_tools
 import rich_click as click
@@ -17,9 +12,6 @@ from . import shipments, tracking
 from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, CliContext, CliEnvironment
 from .health import health
 from .parcelshops import parcelshops
-
-if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
 
 __all__ = ["cli", "cli_info", "main"]
 
@@ -81,55 +73,6 @@ def _bound(environment: CliEnvironment | None) -> click.Group:
     return bound
 
 
-#: Encodings that can encode every character; a stream in any other one can meet text it lacks.
-_UNICODE_ENCODINGS = frozenset({"utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "utf-32", "utf-32-le", "utf-32-be"})
-#: Error handlers that raise on a character the encoding lacks (surrogateescape only spares lone surrogates).
-_RAISING_ERRORS = frozenset({"strict", "surrogateescape"})
-
-
-@runtime_checkable
-class _TextStream(Protocol):
-    """What :func:`_escaping_streams` reads and changes on a text stream."""
-
-    @property
-    def encoding(self) -> str: ...
-
-    @property
-    def errors(self) -> str | None: ...
-
-    def reconfigure(self, *, errors: str | None = None) -> None: ...
-
-
-def _reconfigurable(stream: object) -> _TextStream | None:
-    return stream if isinstance(stream, _TextStream) else None
-
-
-def _encodes_everything(encoding: str) -> bool:
-    try:
-        return codecs.lookup(encoding).name in _UNICODE_ENCODINGS
-    except LookupError:
-        return False
-
-
-@contextlib.contextmanager
-def _escaping_streams() -> Generator[None]:
-    """While the command runs, let stdout and stderr write a character their encoding lacks as a backslash escape.
-
-    On Windows a redirected stream uses the ANSI code page, so a street name in another alphabet
-    would raise UnicodeEncodeError in the middle of the output of a shipment already created.
-    """
-    changed: list[tuple[_TextStream, str | None]] = []
-    for stream in filter(None, map(_reconfigurable, (sys.stdout, sys.stderr))):
-        if stream.errors in _RAISING_ERRORS and not _encodes_everything(stream.encoding):
-            changed.append((stream, stream.errors))
-            stream.reconfigure(errors="backslashreplace")
-    try:
-        yield
-    finally:
-        for stream, errors in changed:
-            stream.reconfigure(errors=errors)
-
-
 def _exit_code(error: BaseException) -> int:
     """Return the library's code for ``error``, but never the one that means "the answer is no"."""
     code = lib_cli_exit_tools.handle_cli_exception(error)
@@ -154,5 +97,5 @@ def main(argv: Sequence[str] | None = None, *, environment: CliEnvironment | Non
         ...
         0
     """
-    with _escaping_streams(), lib_cli_exit_tools.config_overrides(traceback=False, traceback_force_color=False):
+    with lib_cli_exit_tools.config_overrides(traceback=False, traceback_force_color=False):
         return lib_cli_exit_tools.run_cli(_bound(environment), argv=argv, prog_name=__init__conf__.shell_command, exception_handler=_exit_code)

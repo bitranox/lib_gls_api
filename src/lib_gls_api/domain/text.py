@@ -1,7 +1,5 @@
 """The text GLS accepts: which characters a field may not hold, and an opt-in repair."""
 
-from __future__ import annotations
-
 import unicodedata
 
 __all__ = ["FORBIDDEN_CHARACTERS", "clean_text", "first_forbidden", "is_blank", "loggable", "printable", "shown_character"]

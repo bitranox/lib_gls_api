@@ -3,15 +3,14 @@
 Real sockets throughout. A slow name server is a ``getaddrinfo`` that waits until the test lets it go on.
 """
 
-from __future__ import annotations
-
 import logging
 import signal
 import socket
-import sys
 import threading
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Callable, Generator
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import Behaviour, FakeClock, Recorded, Silent, answer, make_settings, refusal, refusing_port, running_server, token
@@ -32,14 +31,7 @@ from lib_gls_api.application.operations import (
 )
 from lib_gls_api.composition import ClientOverrides, create_transport
 from lib_gls_api.domain.errors import GlsError, NetworkError, Outcome, OutcomeUnknownError, RequestTimeoutError, SendState
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
-    from pathlib import Path
-
-    from lib_gls_api.adapters.transport import ShipItTransport
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.adapters.transport import ShipItTransport
 
 WRITES = [spec for spec in OPERATIONS if not spec.repeatable]
 WORKER = "lib_gls_api-http"
@@ -69,7 +61,6 @@ def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 def _interrupt_the_caller() -> None:
-    assert sys.platform != "win32"
     main = threading.main_thread().ident
     assert main is not None
     signal.pthread_kill(main, signal.SIGINT)
@@ -116,7 +107,6 @@ def test_a_request_the_caller_gave_up_before_connecting_never_leaves(spec: Opera
     assert isinstance(error, RequestTimeoutError if spec.repeatable else NetworkError)
 
 
-@pytest.mark.os_posix
 def test_an_interrupt_before_connecting_stops_the_write_and_the_log_says_so(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     names = _NameServer(asked=_interrupt_the_caller)
     with running_server(lambda _: answer({})) as server:
@@ -130,7 +120,6 @@ def test_an_interrupt_before_connecting_stops_the_write_and_the_log_says_so(monk
     assert _warnings(caplog) == ["create_shipment: interrupted before anything was sent. References: ORDER-1"]
 
 
-@pytest.mark.os_posix
 def test_an_interrupt_after_sending_says_that_gls_may_have_carried_it_out(caplog: pytest.LogCaptureFixture) -> None:
     def interrupt(_: Recorded) -> Behaviour:
         _interrupt_the_caller()

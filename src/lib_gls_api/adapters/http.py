@@ -6,13 +6,14 @@ every failure before that point proves that nothing was sent, and a request whos
 up by then never leaves.
 """
 
-from __future__ import annotations
-
 import contextlib
 import io
 import tempfile
 from dataclasses import replace
-from typing import TYPE_CHECKING, BinaryIO, Protocol, TypeVar, cast
+from typing import BinaryIO, Protocol, cast
+lazy import ssl
+lazy from collections.abc import Callable, Iterator
+lazy from pathlib import Path
 
 import httpx2
 
@@ -20,13 +21,7 @@ from ..application.handover import Handover
 from ..application.operations import ExchangeFailedError, FailureKind, RawResponse, SpooledResponse
 from ..domain.errors import SendState
 from .deadline import call_with_deadline
-
-if TYPE_CHECKING:
-    import ssl
-    from collections.abc import Callable, Iterator
-    from pathlib import Path
-
-    from ..application.operations import ExchangeLimits, HttpRequest
+lazy from ..application.operations import ExchangeLimits, HttpRequest
 
 __all__ = ["HttpxSender", "ssl_context"]
 
@@ -55,21 +50,18 @@ def ssl_context(ca_file: Path | None) -> ssl.SSLContext:
     return context
 
 
-_T = TypeVar("_T")
-
-
-class _Receiver(Protocol[_T]):
+class _Receiver[T](Protocol):
     """Turns an answer into the result of the exchange."""
 
-    def receive(self, response: httpx2.Response, pieces: Iterator[bytes]) -> _T:
+    def receive(self, response: httpx2.Response, pieces: Iterator[bytes]) -> T:
         """Read the body of a success."""
         ...
 
-    def refused(self, answer: RawResponse) -> _T:
+    def refused(self, answer: RawResponse) -> T:
         """Wrap an answer that is not a success."""
         ...
 
-    def discard(self, result: _T) -> None:
+    def discard(self, result: T) -> None:
         """Release a result nobody receives."""
         ...
 
@@ -190,7 +182,7 @@ class HttpxSender:
         """
         return self._exchange(request, limits=limits, handover=handover or Handover(), receiver=_Spooled(limits.max_bytes))
 
-    def _exchange(self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover, receiver: _Receiver[_T]) -> _T:
+    def _exchange[T](self, request: HttpRequest, *, limits: ExchangeLimits, handover: Handover, receiver: _Receiver[T]) -> T:
         client = self._fresh if limits.fresh_connection else self._kept
         timeout = httpx2.Timeout(limits.timeout, connect=min(self._connect_timeout, limits.timeout))
         if self._closed:
@@ -198,7 +190,7 @@ class HttpxSender:
         extensions = {"trace": _asking_before_the_first_byte(handover)}
         refusals: list[RawResponse] = []
 
-        def work() -> _T:
+        def work() -> T:
             # Leaving the block closes the connection when the body was not read to its end.
             with client.stream(
                 request.method.value, request.url, headers=list(request.headers), content=request.body, timeout=timeout, extensions=extensions
@@ -232,14 +224,14 @@ def _headers(response: httpx2.Response) -> dict[str, str]:
     return {name.lower(): value for name, value in response.headers.items()}
 
 
-def _telling_what_was_not_sent(work: Callable[[], _T], handover: Handover) -> _T:
+def _telling_what_was_not_sent[T](work: Callable[[], T], handover: Handover) -> T:
     """Do the work; turn an unforeseen exception before the first byte into one that says so.
 
     It runs on the worker thread, where no interrupt arrives, so no Ctrl-C is taken for a failure.
     """
     try:
         return work()
-    except (ExchangeFailedError, httpx2.RequestError):
+    except ExchangeFailedError, httpx2.RequestError:
         raise
     except Exception as exc:
         if handover.sent:

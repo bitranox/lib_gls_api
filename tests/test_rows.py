@@ -1,19 +1,12 @@
 """The scanner that reads a long JSON list row by row."""
 
-from __future__ import annotations
-
 import json
-from typing import TYPE_CHECKING
+lazy from collections.abc import Iterable
 
 import pytest
 
 from lib_gls_api.models._base import AnswerFormatError
 from lib_gls_api.models._rows import read_rows
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-pytestmark = pytest.mark.os_agnostic
 
 ROWS: list[object] = [{"id": "1", "text": 'a "quoted\\" ] } , text', "list": [1, [2, {"x": "}"}]]}, {"id": chr(0xE4) + chr(0x1F4E6)}, 7, None, {}]
 LIST = json.dumps({"More": [1, {"Shop": ["not these"]}], "Shop": ROWS, "After": {"a": "]"}}, ensure_ascii=False).encode()

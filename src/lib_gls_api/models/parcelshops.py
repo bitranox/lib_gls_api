@@ -1,10 +1,9 @@
 """Parcel shops: how to search them, and where and when they are open."""
 
-from __future__ import annotations
-
 import re
 from datetime import time
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
+lazy from collections.abc import Iterator
 
 from pydantic import AliasPath, BeforeValidator, Field, ValidationInfo, field_validator
 
@@ -26,9 +25,6 @@ from ._base import (
     report_unread,
 )
 from .addresses import AddressPart, AddressRecord
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 
 __all__ = ["DEFAULT_KM", "AddressSearch", "ClosedPeriod", "LocationSearch", "OpeningDay", "ParcelShop", "ParcelShops", "ShopFilter", "TimeSpan"]
 

@@ -1,7 +1,5 @@
 """The commands on parcels under way: track and proof of delivery."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import rich_click as click

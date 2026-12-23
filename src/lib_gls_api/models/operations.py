@@ -1,10 +1,9 @@
 """How a parcel is named, and the small answers of the shipment operations."""
 
-from __future__ import annotations
-
 from decimal import Decimal
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
 from uuid import UUID
+lazy from typing import Self
 
 from pydantic import AliasPath, BeforeValidator, Field, model_validator
 
@@ -28,9 +27,6 @@ from ._base import (
     known_or_text,
 )
 from .addresses import ConsigneePart, ConsigneeRecord, ShipperPart, ShipperRecord
-
-if TYPE_CHECKING:
-    from typing import Self
 
 __all__ = [
     "AllowedServices",

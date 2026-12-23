@@ -5,6 +5,12 @@ the [Keep a Changelog](https://keepachangelog.com/) format.
 
 ## [Unreleased]
 
+### Changed
+
+- Python 3.15 on Linux is the only supported platform. Earlier Python versions, the free-threaded
+  builds, Windows and macOS are no longer supported.
+- `click` 8.5.1 or newer is a dependency of its own.
+
 ### Added
 
 - Typed client for the GLS ShipIT REST API: shipments, labels and label data, validation,

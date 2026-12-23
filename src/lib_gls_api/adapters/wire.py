@@ -1,7 +1,5 @@
 """Reads JSON text."""
 
-from __future__ import annotations
-
 from typing import cast
 
 import pydantic_core

@@ -1,11 +1,10 @@
 """The transport against a real HTTP server: requests, retries, and what is known after a lost write."""
 
-from __future__ import annotations
-
 import logging
 import socket
 import time
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import (
@@ -60,13 +59,7 @@ from lib_gls_api.domain.errors import (
     ThrottledError,
     UnexpectedResponseError,
 )
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from lib_gls_api.adapters.transport import ShipItTransport
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.adapters.transport import ShipItTransport
 
 WRITES = [spec for spec in OPERATIONS if not spec.repeatable]
 READS = [spec for spec in OPERATIONS if spec.repeatable]
@@ -518,7 +511,6 @@ def test_a_failed_download_raises_before_the_block(behaviour: Behaviour, kind: t
         pytest.fail("the block must not run")
 
 
-@pytest.mark.os_linux
 def test_opening_a_connection_has_its_own_limit() -> None:
     """A full queue: Linux then drops every further attempt to connect without an answer."""
     with socket.socket() as full, socket.socket() as first, socket.socket() as second:

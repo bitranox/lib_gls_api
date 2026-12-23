@@ -4,17 +4,12 @@ The open budget is held in a context variable, because the token request sits be
 :class:`~lib_gls_api.application.ports.Authenticator` port, whose methods take no budget.
 """
 
-from __future__ import annotations
-
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+lazy from collections.abc import Generator
 
-if TYPE_CHECKING:
-    from collections.abc import Generator
-
-    from ..application.ports import Clock
+lazy from ..application.ports import Clock
 
 __all__ = ["CallBudget", "active_budget", "call_budget"]
 

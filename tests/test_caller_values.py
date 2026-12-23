@@ -1,9 +1,8 @@
 """A value the caller got wrong is a GlsError that says nothing was sent, whichever way the shipment is made."""
 
-from __future__ import annotations
-
 from datetime import date
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Callable
 
 import pytest
 from fake_gls import make_settings, running_server
@@ -22,13 +21,7 @@ from lib_gls_api import (
 )
 from lib_gls_api.client import ClientDefaults, GlsClient
 from lib_gls_api.composition import create_transport
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from lib_gls_api import Shipment
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api import Shipment
 
 MARK = "Erika-Marker"
 TO = Address(name1=MARK, street="Sample Street 1", zip_code="1010", city="Vienna", country_code="AT")

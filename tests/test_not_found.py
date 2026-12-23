@@ -1,9 +1,7 @@
 """An answer "not found" means that GLS looked and found nothing, and says that this proves little about a lost shipment."""
 
-from __future__ import annotations
-
 import json
-from typing import TYPE_CHECKING
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import Behaviour, FakeServer, Hangup, Reply, answer, make_settings, refusal, running_server
@@ -11,11 +9,6 @@ from fake_gls import Behaviour, FakeServer, Hangup, Reply, answer, make_settings
 from lib_gls_api import Address, OutcomeUnknownError, ParcelIdentifier, UnknownPathError, create_client
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 WEB_404 = Reply(status=404, body=b"<html>404 Not Found</html>")
 NO_MATCH = refusal("INVALID_SHIPMENT_ID")

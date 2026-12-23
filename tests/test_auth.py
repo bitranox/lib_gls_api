@@ -1,12 +1,10 @@
 """Authentication: HTTP Basic, and tokens from a real token server."""
 
-from __future__ import annotations
-
 import base64
 import threading
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, wait
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 from fake_gls import (
@@ -26,6 +24,7 @@ from fake_gls import (
     running_server,
     token,
 )
+lazy from fake_gls import FakeServer
 
 from lib_gls_api.adapters.auth import OAuthAuthenticator, TokenEndpoint
 from lib_gls_api.adapters.call_budget import call_budget
@@ -35,15 +34,9 @@ from lib_gls_api.application.retry import RetryPolicy
 from lib_gls_api.composition import ClientOverrides, create_transport
 from lib_gls_api.domain.credentials import OAuthCredentials
 from lib_gls_api.domain.errors import ApiError, AuthenticationError, GlsError, NetworkError, Outcome, RequestTimeoutError, ServerError, ThrottledError
-
-if TYPE_CHECKING:
-    from fake_gls import FakeServer
-
-    from lib_gls_api.adapters.transport import ShipItTransport
-    from lib_gls_api.application.handover import Handover
-    from lib_gls_api.application.operations import ExchangeLimits, HttpRequest, SpooledResponse
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.adapters.transport import ShipItTransport
+lazy from lib_gls_api.application.handover import Handover
+lazy from lib_gls_api.application.operations import ExchangeLimits, HttpRequest, SpooledResponse
 
 
 def _transport(server: FakeServer, *, clock: FakeClock | None = None, http: dict[str, Any] | None = None, **changes: Any) -> ShipItTransport:

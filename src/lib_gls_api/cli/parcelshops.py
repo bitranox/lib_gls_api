@@ -1,9 +1,8 @@
 """The commands on parcel shops."""
 
-from __future__ import annotations
-
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from collections.abc import Callable
 
 import rich_click as click
 
@@ -15,9 +14,6 @@ from ..models.parcelshops import DEFAULT_KM, AddressSearch, LocationSearch
 from ..typed_click import PLAIN_FLOAT, PLAIN_INT, argument, option
 from .context import CLICK_CONTEXT_SETTINGS
 from .runner import COMMAND, Result, client_of, json_option, run
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 __all__ = ["parcelshops"]
 

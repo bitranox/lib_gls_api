@@ -1,17 +1,11 @@
 """Save the parcel shops of a country without holding them all."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+lazy from collections.abc import Iterator
 
 from ..adapters.files import atomic_create, atomic_write
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-    from ..client import GlsClient, ParcelShopStream
+lazy from ..client import GlsClient, ParcelShopStream
 
 __all__ = ["save_shops"]
 

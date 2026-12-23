@@ -9,15 +9,14 @@ that decide where the credentials go and whose certificate is trusted there (``b
 secret itself; otherwise the settings are refused.
 """
 
-from __future__ import annotations
-
 import re
 import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Self, cast
+from typing import Annotated, Self, cast
+lazy from collections.abc import Iterator
 
 import httpx2
 from lib_layered_config import Config, Layer, read_config
@@ -30,9 +29,6 @@ from .domain.errors import ConfigurationError, FieldProblem, problem_line
 from .domain.text import first_forbidden, shown_character
 from .domain.timeouts import MAX_TIMEOUT_SECONDS
 from .domain.urls import HTTPS_OR_LOOPBACK_RULE, is_https_or_loopback
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 
 __all__ = [
     "GlsSettings",
@@ -82,7 +78,7 @@ def _is_reachable_name(url: str, *, host: str) -> bool:
     try:
         httpx2.URL(url)
         host.encode("idna")  # what the name lookup does with it: no empty label, none above 63 characters
-    except (httpx2.InvalidURL, ValueError):
+    except httpx2.InvalidURL, ValueError:
         return False
     return True
 

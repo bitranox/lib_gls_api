@@ -7,18 +7,12 @@ No message, ``repr()`` or log line holds a value GLS sent back, because GLS repe
 addresses in its refusals; that text is in ``gls_message`` and ``gls_args`` only.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+lazy from collections.abc import Sequence
 
 from .text import printable
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
-
-    from .enums import GlsErrorCode
+lazy from .enums import GlsErrorCode
 
 __all__ = [
     "AmbiguousParcelError",

@@ -3,8 +3,6 @@
 Pytest itself runs in a child process here, because the rules are about how it runs a marked test.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import shutil
@@ -14,8 +12,6 @@ from pathlib import Path
 
 import pytest
 from live_guard import names_a_test_system
-
-pytestmark = pytest.mark.os_agnostic
 
 _HERE = Path(__file__).parent
 _PROBE = """
@@ -73,7 +69,7 @@ def test_an_address_without_a_host_is_no_test_system() -> None:
 
 @pytest.mark.parametrize("base_url", [{}, {"LIB_GLS_API___GLS__BASE_URL": "http://127.0.0.1:9"}], ids=["not set", "no test system"])
 def test_a_live_run_with_an_unusable_address_fails(base_url: dict[str, str], tmp_path: Path) -> None:
-    roots = dict.fromkeys(("HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_CONFIG_DIRS", "APPDATA", "LOCALAPPDATA", "ProgramData"), str(tmp_path))
+    roots = dict.fromkeys(("HOME", "XDG_CONFIG_HOME", "XDG_CONFIG_DIRS"), str(tmp_path))
 
     done = _pytest(str(_HERE / "test_live.py"), "-m", "integration", "-n0", "--no-cov", cwd=tmp_path, LIB_GLS_API_LIVE="1", **roots, **base_url)
 

@@ -4,13 +4,12 @@ The rule everything here serves: a request that may have created or changed some
 never sent a second time once GLS may have received it.
 """
 
-from __future__ import annotations
-
 import contextlib
 import logging
 import urllib.parse
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Generic, TypeVar
+lazy from collections.abc import Callable, Generator, Iterable, Iterator
+lazy from typing import BinaryIO
 
 from ..application.handover import Handover, SendRecord
 from ..application.operations import (
@@ -46,15 +45,10 @@ from ..domain.refusals import refusal_error
 from ..domain.text import loggable, printable
 from .answers import read_refusal
 from .call_budget import call_budget
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Iterable, Iterator
-    from typing import BinaryIO
-
-    from ..application.operations import OperationRequest
-    from ..application.ports import Authenticator, Clock, HttpSender
-    from ..application.retry import RetryPolicy
-    from .call_budget import CallBudget
+lazy from ..application.operations import OperationRequest
+lazy from ..application.ports import Authenticator, Clock, HttpSender
+lazy from ..application.retry import RetryPolicy
+lazy from .call_budget import CallBudget
 
 __all__ = ["GlsEndpoint", "ShipItTransport", "TransportPolicy"]
 
@@ -73,8 +67,6 @@ _APP_NOT_LINKED = "the token URL issued this token, but ShipIT refused it; ask G
 _PROVES_NOTHING = "At GLS, finding no parcel does not prove that there is none"
 
 _logger = logging.getLogger("lib_gls_api")
-
-_Answer = TypeVar("_Answer", RawResponse, SpooledResponse)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,12 +114,12 @@ class _Failed:
 
 
 @dataclass(frozen=True, slots=True)
-class _Call(Generic[_Answer]):
+class _Call[Answer: (RawResponse, SpooledResponse)]:
     """One call: its request, its URL, how one exchange is run and what one may take."""
 
     request: OperationRequest
     url: str
-    exchange: Callable[[HttpRequest, ExchangeLimits, Handover], _Answer]
+    exchange: Callable[[HttpRequest, ExchangeLimits, Handover], Answer]
     limits: ExchangeLimits
     record: SendRecord
 
@@ -223,7 +215,7 @@ class ShipItTransport:
         with self._run(call) as answer:
             yield _pieces(answer.file)
 
-    def _run(self, call: _Call[_Answer]) -> _Answer:
+    def _run[Answer: (RawResponse, SpooledResponse)](self, call: _Call[Answer]) -> Answer:
         renewed = False
         retry = 0
         with call_budget(self._clock, seconds=self._policy.call_timeout) as budget:
@@ -240,11 +232,11 @@ class ShipItTransport:
                 retry += 1
                 self._wait(found, call=call, retry=retry, budget=budget)
 
-    def _least_time(self, call: _Call[_Answer]) -> float:
+    def _least_time[Answer: (RawResponse, SpooledResponse)](self, call: _Call[Answer]) -> float:
         """Return the seconds that must be left when an attempt starts."""
         return min(call.limits.timeout, self._policy.call_timeout) * _LEAST_TIME_FOR_A_WRITE if call.write else 0.0
 
-    def _wait(self, failed: _Failed, *, call: _Call[_Answer], retry: int, budget: CallBudget) -> None:
+    def _wait[Answer: (RawResponse, SpooledResponse)](self, failed: _Failed, *, call: _Call[Answer], retry: int, budget: CallBudget) -> None:
         """Wait before attempt ``retry + 1``, or raise the error when there is none."""
         wait = self._policy.retry.wait_after(retry, asked=failed.asked)
         if not failed.again or wait is None or not budget.allows_wait(wait + self._least_time(call)):
@@ -260,7 +252,7 @@ class ShipItTransport:
                 error.outcome = Outcome.NOT_SENT
             raise
 
-    def _attempt(self, call: _Call[_Answer], *, authorization: str, budget: CallBudget) -> _Answer | _Failed:
+    def _attempt[Answer: (RawResponse, SpooledResponse)](self, call: _Call[Answer], *, authorization: str, budget: CallBudget) -> Answer | _Failed:
         request = call.request
         write = call.write
         remaining = budget.remaining()

@@ -1,12 +1,11 @@
 """What each request looks like on the wire, and what is refused before anything is sent."""
 
-from __future__ import annotations
-
 import base64
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
+lazy from collections.abc import Callable
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
@@ -60,13 +59,7 @@ from lib_gls_api.models.shipments import (
     ReturnOptions,
     Shipment,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from lib_gls_api.models._base import RequestModel
-
-pytestmark = pytest.mark.os_agnostic
+lazy from lib_gls_api.models._base import RequestModel
 
 UUID7 = UUID("01890a5d-ac96-774b-bcce-b302099a8057")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8

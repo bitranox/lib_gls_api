@@ -25,7 +25,8 @@ description: Use when sending, labelling, cancelling or tracking a parcel with G
 
 ## Install and configure
 
-Python 3.11 or newer. The package is not on PyPI; install it from GitHub:
+It runs on Python 3.15 on Linux only: no other Python version, no Windows, no macOS. The package is not on PyPI;
+install it from GitHub:
 
 ```bash
 uv add "lib_gls_api @ git+https://github.com/bitranox/lib_gls_api"   # into a project
@@ -35,10 +36,8 @@ uv tool install git+https://github.com/bitranox/lib_gls_api            # the com
 The library is tested against a fake GLS server and has not run against a GLS system. Tell the user so before
 the first real shipment, and try a GLS test system first when they have one.
 
-GLS gives you the address, the login and the contact ID. Put them into a configuration file. For one user on Linux
-that is `~/.config/lib_gls_api/config.toml`, for a service or the whole machine `/etc/lib_gls_api/config.toml`. On
-Windows: `%APPDATA%\bitranox\lib_gls_api\config.toml` for one user, `%ProgramData%\bitranox\lib_gls_api\config.toml`
-for the machine.
+GLS gives you the address, the login and the contact ID. Put them into a configuration file. For one user that is
+`~/.config/lib_gls_api/config.toml`, for a service or the whole machine `/etc/lib_gls_api/config.toml`.
 
 ```toml
 [gls]
@@ -285,8 +284,10 @@ fi
   than the one given (GLS ignores a change below 0.2 kg). When GLS answers a shop search or `allowed-services` with an
   error instead of an empty list, that is 2.
 - `--json` prints `ok`, `command`, `data`, `skipped`, and `error` when it failed. `data.files` names the saved files.
-- With exit 0, read stderr too: `ship` warns there when GLS named fewer parcels than asked for, when a label file cannot
-  be read, and when no file came although one was due. It does not notice a smaller number of files.
+- With exit 0, read stderr too, and never ship again because of what it says: the shipment exists. `ship` warns there when
+  GLS named fewer parcels than asked for, when a label file cannot be read, and when no file came although one was due.
+  It does not notice a smaller number of files. With `--overwrite`, `ship` and `reprint` also warn when files of an
+  earlier run are still in the folder: print only the files in `data.files`, never those.
 - `track --shipment-reference REF --from DAY --to DAY --json` gives a list, `.data[].track_id`; `[]` with exit 1 means
   nothing found, which is no permission to ship again.
 - Label choices: `PDF`, `PNG`, `PNG_200`, or `ZEBRA` with the template `ZPL_200` or `ZPL_300`.

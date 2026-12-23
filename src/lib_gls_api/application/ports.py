@@ -1,15 +1,11 @@
 """The ports: what the client needs of a transport, and the transport of its helpers."""
 
-from __future__ import annotations
+from typing import Protocol
+lazy from collections.abc import Iterable
+lazy from contextlib import AbstractContextManager
 
-from typing import TYPE_CHECKING, Protocol
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-    from contextlib import AbstractContextManager
-
-    from .handover import Handover, SendRecord
-    from .operations import ExchangeLimits, HttpRequest, OperationRequest, RawResponse, SpooledResponse
+lazy from .handover import Handover, SendRecord
+lazy from .operations import ExchangeLimits, HttpRequest, OperationRequest, RawResponse, SpooledResponse
 
 __all__ = ["Authenticator", "Clock", "GlsTransport", "HttpSender"]
 

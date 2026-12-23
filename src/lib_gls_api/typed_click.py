@@ -15,20 +15,16 @@ Other click members (``command``, ``group``, ``echo``, ``Context``, ``Path`` ...
 type cleanly and are still used directly as ``click.X`` at call sites.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Protocol, TypeAlias, cast
+from typing import Any, Protocol, cast
 
 import rich_click as click
 
 # Click decorators turn a command function (or another decorator's result) into a
 # wrapped callable. ``Any`` is fully known to the type checker, so this alias stays
 # clean and works both as ``@option(...)`` and as a value collected into a list.
-# ``TypeAlias`` states the intent explicitly, so a checker reports a malformed
-# alias here rather than silently treating it as an ordinary assignment.
-_CommandDecorator: TypeAlias = Callable[[Callable[..., Any]], Callable[..., Any]]
+type _CommandDecorator = Callable[[Callable[..., Any]], Callable[..., Any]]
 
 
 class _RichClickDecorators(Protocol):
@@ -44,13 +40,7 @@ class _RichClickDecorators(Protocol):
 _click = cast("_RichClickDecorators", click)
 
 
-if TYPE_CHECKING:
-    _NumberType: TypeAlias = click.ParamType[int | float]
-else:
-    _NumberType = click.ParamType  # generic only since click 8.5
-
-
-class _PlainNumber(_NumberType):
+class _PlainNumber(click.ParamType[int | float]):
     """A number written with the digits 0 to 9 only: ``int`` and ``float`` also read ``1_0`` as 10."""
 
     def __init__(self, *, name: str, pattern: str, read: Callable[[str], int | float], rule: str) -> None:

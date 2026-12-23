@@ -1,12 +1,11 @@
 """A model with bytes in it can be written as JSON and read again, by this library and by any base64 reader."""
 
-from __future__ import annotations
-
 import base64
 import importlib
 import json
 import pkgutil
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
+lazy from collections.abc import Iterator
 
 import pytest
 from pydantic import BaseModel
@@ -15,11 +14,6 @@ from lib_gls_api import models
 from lib_gls_api.models.created import CreatedShipment, PrintedDocument
 from lib_gls_api.models.shipments import CustomContent
 from lib_gls_api.models.tracking import ProofOfDelivery
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-pytestmark = pytest.mark.os_agnostic
 
 #: Its base64 text holds "+" and "/", which another alphabet writes as "-" and "_".
 ODD = b"\xfb\xef\xbe\xff"

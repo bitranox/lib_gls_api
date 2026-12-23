@@ -1,7 +1,5 @@
 """Typed Python client for the GLS ShipIT REST API."""
 
-from __future__ import annotations
-
 from .adapters.transport import ShipItTransport
 from .application.handover import SendRecord
 from .application.operations import HttpMethod, OperationRequest, OperationSpec, RawResponse

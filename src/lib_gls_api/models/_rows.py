@@ -5,16 +5,12 @@ parses the elements one at a time. It follows strings, escapes and brackets on t
 each byte a fixed number of times, and gives the same rows wherever the pieces are cut.
 """
 
-from __future__ import annotations
-
 import re
-from typing import TYPE_CHECKING, cast
+from typing import cast
+lazy from collections.abc import Iterable, Iterator
 
 from ..domain.errors import FieldProblem
 from ._base import AnswerFormatError, as_fields, read_repaired
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
 
 __all__ = ["read_rows"]
 

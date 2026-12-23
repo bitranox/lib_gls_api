@@ -1,7 +1,5 @@
 """Where parcels are, and the proof that one was delivered."""
 
-from __future__ import annotations
-
 from typing import Annotated, ClassVar
 
 from pydantic import BeforeValidator, Field, model_validator

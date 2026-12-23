@@ -4,8 +4,6 @@ Credentials and addresses then never travel in clear text to another host; tests
 library at a local server on ``http://127.0.0.1``.
 """
 
-from __future__ import annotations
-
 import ipaddress
 import urllib.parse
 

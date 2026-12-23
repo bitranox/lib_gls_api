@@ -40,7 +40,7 @@ uv add "lib_gls_api @ git+https://github.com/bitranox/lib_gls_api"   # as a libr
 uv tool install git+https://github.com/bitranox/lib_gls_api            # the command lib-gls-api
 ```
 
-The package is not on PyPI yet, so it installs from GitHub. Python 3.11 or newer. More:
+The package is not on PyPI yet, so it installs from GitHub. It needs Python 3.15 on Linux. More:
 [docs/installation.md](https://github.com/bitranox/lib_gls_api/blob/main/docs/installation.md).
 
 ## Quick start

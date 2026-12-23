@@ -4,8 +4,6 @@ The library keeps GLS's own text out of every message, because it can repeat nam
 The live tests send only made-up data, and without that text a failure could not be understood.
 """
 
-from __future__ import annotations
-
 from lib_gls_api import ApiError, CompletedButUnreadableError, GlsError
 
 __all__ = ["add_what_gls_sent", "what_gls_sent"]

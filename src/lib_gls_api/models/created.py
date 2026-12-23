@@ -1,8 +1,7 @@
 """A created shipment: the TrackIDs, the files, and the data for a label of one's own."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Annotated, Any, TypeVar, cast
+from typing import Annotated, Any, cast
+lazy from collections.abc import Sequence
 
 from pydantic import AliasChoices, AliasPath, BeforeValidator, Field, ValidationError, ValidationInfo, computed_field, field_validator, model_validator
 
@@ -23,9 +22,6 @@ from ._base import (
     report_unread,
 )
 
-if TYPE_CHECKING:
-    from collections.abc import Sequence
-
 __all__ = [
     "FILE_SUFFIXES",
     "Barcodes",
@@ -40,7 +36,6 @@ __all__ = [
     "ServiceInfo",
 ]
 
-_A = TypeVar("_A", bound=AnswerModel)
 
 _OptionalFlag = Annotated[bool | None, Lenient]
 
@@ -226,9 +221,9 @@ class ParcelData(AnswerModel):
         return tuple((self.handling_text or "").split())
 
 
-def _readable(kind: type[_A], entries: Sequence[object], *, info: ValidationInfo) -> list[_A]:
+def _readable[A: AnswerModel](kind: type[A], entries: Sequence[object], *, info: ValidationInfo) -> list[A]:
     """Return the entries that fit ``kind``."""
-    found: list[_A] = []
+    found: list[A] = []
     for entry in entries:
         try:
             found.append(kind.model_validate(entry, context=cast("object", info.context)))

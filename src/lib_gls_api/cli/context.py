@@ -1,16 +1,10 @@
 """What every command reads from click's context object, and the exit codes."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+lazy from collections.abc import Callable
 
 from ..config import get_config, load_settings
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from ..config import GlsSettings
+lazy from ..config import GlsSettings
 
 __all__ = ["CLICK_CONTEXT_SETTINGS", "EXIT_ERROR", "EXIT_NO", "EXIT_YES", "CliContext", "CliEnvironment"]
 

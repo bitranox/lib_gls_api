@@ -17,13 +17,13 @@ empty string means "not set"; every other key refuses it.
 
 ## Where the files go
 
-| File        | Linux                                                                   | macOS                                                            | Windows                                           |
-|-------------|-------------------------------------------------------------------------|------------------------------------------------------------------|---------------------------------------------------|
-| application | `/etc/xdg/lib_gls_api/config.toml`, then `/etc/lib_gls_api/config.toml` | `/Library/Application Support/bitranox/lib_gls_api/config.toml`  | `%ProgramData%\bitranox\lib_gls_api\config.toml`  |
-| host        | `hosts/<hostname>.toml` in either application folder                    | `hosts/<hostname>.toml` in the application folder                | `hosts\<hostname>.toml` in the application folder |
-| user        | `~/.config/lib_gls_api/config.toml`                                     | `~/Library/Application Support/bitranox/lib_gls_api/config.toml` | `%APPDATA%\bitranox\lib_gls_api\config.toml`      |
+| File        | Path                                                                    |
+|-------------|-------------------------------------------------------------------------|
+| application | `/etc/xdg/lib_gls_api/config.toml`, then `/etc/lib_gls_api/config.toml` |
+| host        | `hosts/<hostname>.toml` in either application folder                    |
+| user        | `~/.config/lib_gls_api/config.toml`                                     |
 
-On Linux both application files are read, and `/etc/lib_gls_api` wins; `$XDG_CONFIG_HOME`, when set,
+Both application files are read, and `/etc/lib_gls_api` wins; `$XDG_CONFIG_HOME`, when set,
 stands for `~/.config`.
 
 `lib-gls-api --profile test ...` reads the files in the subfolder `profile/test/` of each of these

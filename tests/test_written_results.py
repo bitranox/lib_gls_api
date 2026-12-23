@@ -1,7 +1,5 @@
 """What GLS carried out must reach the caller: odd bytes in an answer, a full disk, a stalled refusal."""
 
-from __future__ import annotations
-
 import base64
 import errno
 import json
@@ -34,7 +32,6 @@ REQUEST = {
 }
 
 
-@pytest.mark.os_agnostic
 @pytest.mark.parametrize(
     ("raw", "text"),
     [
@@ -49,26 +46,22 @@ def test_an_undecodable_character_costs_only_itself(raw: bytes, text: str) -> No
     assert parse_answer(HOLDS_TRACK_ID % raw) == {"TrackID": "ABCD1234", "result": "CANCELLED", "name": text}
 
 
-@pytest.mark.os_agnostic
 def test_a_byte_order_mark_is_skipped() -> None:
     assert parse_answer(b'\xef\xbb\xbf{"a": 1}') == {"a": 1}
 
 
-@pytest.mark.os_agnostic
 @pytest.mark.parametrize("body", [b"", b"{", b'{"a": NaN}', b"\xef\xbb\xbf", b'{"a": "\xfc"', b"<html>\xfc</html>"])
 def test_what_is_no_json_stays_unreadable(body: bytes) -> None:
     with pytest.raises(AnswerFormatError):
         parse_answer(body)
 
 
-@pytest.mark.os_agnostic
 def test_a_cancellation_with_an_odd_byte_is_read() -> None:
     with running_server([Reply(body=HOLDS_TRACK_ID % b"\xfc")]) as server:
         found = server.owns(create_client(make_settings(server))).cancel_parcel("ABCD1234")
     assert found.track_id == "ABCD1234"
 
 
-@pytest.mark.os_agnostic
 def test_a_refusal_whose_body_stalls_keeps_its_status() -> None:
     stalled = Trickle(status=400, headers={"error": "INVALID_SHIPMENT_ID", "message": "refused"})
     with running_server([stalled]) as server:
@@ -78,7 +71,6 @@ def test_a_refusal_whose_body_stalls_keeps_its_status() -> None:
     assert (caught.value.status, caught.value.code) == (400, "INVALID_SHIPMENT_ID")
 
 
-@pytest.mark.os_agnostic
 def test_a_server_error_whose_body_stalls_keeps_its_status() -> None:
     # Asked once only: the caller has waited the full time already.
     with running_server([Trickle(status=503), answer({})]) as server:
@@ -89,7 +81,6 @@ def test_a_server_error_whose_body_stalls_keeps_its_status() -> None:
     assert caught.value.status == 503
 
 
-@pytest.mark.os_agnostic
 def test_a_download_whose_refusal_stalls_is_asked_for_once() -> None:
     with running_server([Trickle(status=503), answer({"ParcelShop": []})]) as server:
         client = server.owns(create_client(make_settings(server, http={"shop_list_timeout": 0.6})))
@@ -98,7 +89,6 @@ def test_a_download_whose_refusal_stalls_is_asked_for_once() -> None:
         assert len(server.requests) == 1
 
 
-@pytest.mark.os_agnostic
 @pytest.mark.parametrize("write", [atomic_write, atomic_create])
 def test_a_file_is_on_the_disk_before_it_gets_its_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write: object) -> None:
     target = tmp_path / "label.pdf"
@@ -116,7 +106,6 @@ def test_a_file_is_on_the_disk_before_it_gets_its_name(tmp_path: Path, monkeypat
     assert target.read_bytes() == b"label"
 
 
-@pytest.mark.os_agnostic
 def test_a_copied_file_is_on_the_disk_before_its_source_is_gone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     synced: list[int] = []
     real = os.fsync
@@ -143,7 +132,6 @@ def _command(url: str, *argv: str, stdout: int, home: Path, stderr: int = subpro
 
 
 @pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs a device that is always full")
-@pytest.mark.os_posix
 @pytest.mark.parametrize("as_json", [True, False])
 def test_a_shipment_is_named_when_its_result_cannot_be_written(tmp_path: Path, as_json: bool) -> None:
     request = tmp_path / "request.json"
@@ -162,7 +150,6 @@ def test_a_shipment_is_named_when_its_result_cannot_be_written(tmp_path: Path, a
 
 
 @pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs a device that is always full")
-@pytest.mark.os_posix
 def test_a_warning_nobody_can_read_does_not_cost_the_result(tmp_path: Path) -> None:
     request = tmp_path / "request.json"
     request.write_text(json.dumps(REQUEST), encoding="utf-8")
@@ -181,7 +168,6 @@ def test_a_warning_nobody_can_read_does_not_cost_the_result(tmp_path: Path) -> N
 
 
 @pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs a device that is always full")
-@pytest.mark.os_posix
 def test_a_search_whose_result_cannot_be_written_is_an_error(tmp_path: Path) -> None:
     full = os.open("/dev/full", os.O_WRONLY)
     try:

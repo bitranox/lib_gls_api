@@ -1,7 +1,5 @@
 """The skill this repository ships names only what the library has, and its version follows the package."""
 
-from __future__ import annotations
-
 import ast
 import json
 import re

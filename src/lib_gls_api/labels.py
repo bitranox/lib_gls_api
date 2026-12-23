@@ -1,17 +1,12 @@
 """Save what GLS printed: each file whole, under a safe name, never over another by accident."""
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from .adapters.files import atomic_create, atomic_write, refuse_existing
-
-if TYPE_CHECKING:
-    from .models.created import CreatedShipment, PrintedDocument
-    from .models.tracking import ProofOfDelivery
+lazy from .models.created import CreatedShipment, PrintedDocument
+lazy from .models.tracking import ProofOfDelivery
 
 __all__ = ["STEM_RULE", "SavedLabels", "is_plain_stem", "save_document", "save_labels", "save_what_can_be_saved"]
 

@@ -17,8 +17,6 @@ The lowest layer: it imports nothing of the package. The CLI imports these const
 present authoritative project information without invoking packaging APIs.
 """
 
-from __future__ import annotations
-
 import sys
 
 #: Distribution name declared in ``pyproject.toml``.

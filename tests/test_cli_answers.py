@@ -1,22 +1,15 @@
 """What the command line says and refuses, so that nobody acts on a wrong reading of it."""
 
-from __future__ import annotations
-
 import base64
 import json
-import sys
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import FakeServer, answer, make_settings, running_server
 
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 LABEL = {"Data": base64.b64encode(b"%PDF-1.7").decode(), "LabelFormat": "PDF"}
 
@@ -91,7 +84,6 @@ def test_a_coordinate_may_be_written_as_python_reads_it(given: str, sent: float)
         assert str(sent) in json.dumps(server.requests[0].json)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="making a link needs a privilege there")
 @pytest.mark.parametrize("command", [("parcelshops", "country", "AT"), ("pod", "--track-id", "ABCD1234")], ids=["country", "pod"])
 def test_a_link_to_nowhere_is_a_file_that_exists_before_gls_is_asked(command: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     target = tmp_path / "shops.jsonl"

@@ -5,21 +5,14 @@ now and then keeps a request alive for ever. Running the exchange on a worker th
 for its result with a timeout bounds what the caller waits.
 """
 
-from __future__ import annotations
-
 import threading
 from concurrent.futures import Future
-from typing import TYPE_CHECKING, TypeVar
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
+lazy from collections.abc import Callable
 
 __all__ = ["call_with_deadline"]
 
-_T = TypeVar("_T")
 
-
-def call_with_deadline(work: Callable[[], _T], *, timeout: float, discard: Callable[[_T], None]) -> _T:
+def call_with_deadline[T](work: Callable[[], T], *, timeout: float, discard: Callable[[T], None]) -> T:
     """Run ``work`` on a worker thread; give the caller control back after ``timeout`` seconds.
 
     The worker is never waited for: after a timeout it may run on in the background until the peer
@@ -46,13 +39,13 @@ def call_with_deadline(work: Callable[[], _T], *, timeout: float, discard: Calla
         42
     """
 
-    def drop(late: Future[_T]) -> None:
+    def drop(late: Future[T]) -> None:
         if late.exception() is None:
             discard(late.result())
 
     # Not a ThreadPoolExecutor: Python joins its threads at interpreter exit, so a worker left
     # behind by a timeout would hold the process open.
-    future: Future[_T] = Future()
+    future: Future[T] = Future()
     threading.Thread(target=_run, args=(work, future), name="lib_gls_api-http", daemon=True).start()
     try:
         return future.result(timeout=timeout)
@@ -62,7 +55,7 @@ def call_with_deadline(work: Callable[[], _T], *, timeout: float, discard: Calla
         raise
 
 
-def _run(work: Callable[[], _T], future: Future[_T]) -> None:
+def _run[T](work: Callable[[], T], future: Future[T]) -> None:
     """Run ``work`` and hand its result or its exception to ``future``."""
     try:
         result = work()

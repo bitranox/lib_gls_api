@@ -1,7 +1,5 @@
 """The ``health`` command."""
 
-from __future__ import annotations
-
 import rich_click as click
 
 from ..commands.health import check_health

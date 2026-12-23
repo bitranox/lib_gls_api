@@ -4,27 +4,20 @@
 answer is lost, so every builder needs one.
 """
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, TypeVar
+lazy from collections.abc import Callable, Sequence
+lazy from datetime import date
 
 from .domain.errors import FieldProblem, RequestValueError
 from .models._base import from_caller
 from .models.addresses import Address, Consignee, Shipper
 from .models.services import PickAndReturnService, PickAndShipService, ShopDeliveryService, ShopReturnService
 from .models.shipments import Shipment
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
-    from datetime import date
-
-    from .domain.enums import ReturnQrFormat
-    from .models._base import WeightInput
-    from .models.services import ParcelService, ShipmentService
+lazy from .domain.enums import ReturnQrFormat
+lazy from .models._base import WeightInput
+lazy from .models.services import ParcelService, ShipmentService
 
 __all__ = ["parcel_shipment", "pickup_shipment", "shop_delivery_shipment", "shop_return_shipment"]
 
-_T = TypeVar("_T")
 
 #: What an error names: a shipment is built to be created.
 _OPERATION = "create_shipment"
@@ -143,5 +136,5 @@ def pickup_shipment(
     return _built(lambda: Shipment.model_validate(dict(shipment) | {"shipper": Shipper(alternative_address=deliver_to)}))
 
 
-def _built(build: Callable[[], _T]) -> _T:
+def _built[T](build: Callable[[], T]) -> T:
     return from_caller(_OPERATION, build, name="shipment")

@@ -1,9 +1,8 @@
 """Builds the client and its transport from the settings; the one module that knows every adapter."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+lazy import ssl
+lazy from collections.abc import Callable
 
 from .adapters.auth import BasicAuthenticator, OAuthAuthenticator, TokenEndpoint
 from .adapters.clock import SystemClock
@@ -15,13 +14,8 @@ from .client import ClientDefaults, GlsClient
 from .domain.credentials import BasicCredentials
 from .domain.errors import ConfigurationError, FieldProblem
 from .models.shipments import ReturnLabels
-
-if TYPE_CHECKING:
-    import ssl
-    from collections.abc import Callable
-
-    from .application.ports import Authenticator, Clock, HttpSender
-    from .config import GlsSettings, HttpSettings
+lazy from .application.ports import Authenticator, Clock, HttpSender
+lazy from .config import GlsSettings, HttpSettings
 
 __all__ = ["ClientOverrides", "create_client", "create_transport"]
 

@@ -1,17 +1,12 @@
 """The 15 operations of the ShipIT API, and the plain values one call passes between the layers."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING
+lazy from collections.abc import Mapping
+lazy from types import TracebackType
+lazy from typing import BinaryIO, Self
 
 from ..domain.errors import SendState
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from types import TracebackType
-    from typing import BinaryIO, Self
 
 __all__ = [
     "ALLOWED_SERVICES",

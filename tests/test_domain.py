@@ -1,7 +1,5 @@
 """The domain: text rule, URL rule, credentials, errors, and which refusal becomes which error."""
 
-from __future__ import annotations
-
 import copy
 import pickle
 
@@ -27,8 +25,6 @@ from lib_gls_api.domain.errors import (
 from lib_gls_api.domain.refusals import CODE_ERRORS, refusal_error
 from lib_gls_api.domain.text import FORBIDDEN_CHARACTERS, clean_text, first_forbidden
 from lib_gls_api.domain.urls import is_https_or_loopback
-
-pytestmark = pytest.mark.os_agnostic
 
 PROBLEM = FieldProblem(field="a.b", message="is wrong")
 PRIVATE = "Erika-Private-Marker"

@@ -1,6 +1,6 @@
 # Installation
 
-Python 3.11 or newer. The package is not on PyPI yet; every line below installs it from GitHub.
+Python 3.15 on Linux. The package is not on PyPI yet; every line below installs it from GitHub.
 
 ```bash
 uv add "lib_gls_api @ git+https://github.com/bitranox/lib_gls_api"       # into a project

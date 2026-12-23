@@ -4,16 +4,11 @@ A pure value, used by the transport for an operation and by the authenticator fo
 request.
 """
 
-from __future__ import annotations
-
 import math
 import random
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
+lazy from collections.abc import Callable
 
 __all__ = ["RetryPolicy", "retry_after"]
 

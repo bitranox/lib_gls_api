@@ -1,10 +1,8 @@
 """A planted ``.env``, an environment proxy and an unknown refusal code must not leak anything."""
 
-from __future__ import annotations
-
 import errno
 import logging
-from typing import TYPE_CHECKING
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import answer, make_settings, running_server
@@ -16,11 +14,6 @@ from lib_gls_api.application.operations import ExchangeLimits, HttpMethod, HttpR
 from lib_gls_api.config import get_config, load_settings
 from lib_gls_api.domain.errors import ConfigurationError
 from lib_gls_api.models.addresses import AddressRecord
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 PREFIX = "LIB_GLS_API___GLS__"
 

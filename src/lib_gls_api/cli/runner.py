@@ -1,13 +1,13 @@
 """What every command shares: the ``--json`` envelope, the exit codes and the error handling."""
 
-from __future__ import annotations
-
 import contextlib
 import json
 import os
 import sys
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
+lazy from collections.abc import Callable, Sequence
+lazy from datetime import date
 
 import rich_click as click
 from lib_layered_config import ConfigError
@@ -20,13 +20,8 @@ from ..domain.text import printable
 from ..models._base import RequestDate, problems_of
 from ..typed_click import option
 from .context import CLICK_CONTEXT_SETTINGS, EXIT_ERROR, EXIT_NO, EXIT_YES, CliContext
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
-    from datetime import date
-
-    from ..client import GlsClient
-    from ..config import GlsSettings
+lazy from ..client import GlsClient
+lazy from ..config import GlsSettings
 
 __all__ = ["COMMAND", "GlsCommand", "Result", "client_of", "day_of", "json_option", "run", "settings_of"]
 

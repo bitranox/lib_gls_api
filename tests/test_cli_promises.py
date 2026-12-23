@@ -1,22 +1,16 @@
 """What docs/cli.md promises about exit codes, existing files and the health check."""
 
-from __future__ import annotations
-
 import base64
 import json
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any
+lazy from pathlib import Path
 
 import pytest
 from fake_gls import FakeServer, Reply, answer, make_settings, refusal, running_server
 
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-pytestmark = pytest.mark.os_agnostic
 
 PDF = b"%PDF-1.4 proof"
 PROOF = {"PODItem": {"TrackID": "ABCD1234", "ImageData": base64.b64encode(PDF).decode()}}

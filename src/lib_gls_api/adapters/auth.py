@@ -4,8 +4,6 @@ A token lives in memory only. GLS documents neither its lifetime nor how the cli
 itself to the token URL, so both are settings.
 """
 
-from __future__ import annotations
-
 import base64
 import contextlib
 import logging
@@ -14,7 +12,8 @@ import re
 import threading
 import urllib.parse
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import cast
+lazy from collections.abc import Generator
 
 from ..application.operations import ExchangeFailedError, ExchangeLimits, FailureKind, HttpMethod, HttpRequest, RawResponse
 from ..application.retry import retry_after
@@ -23,14 +22,10 @@ from ..domain.enums import TokenAuthStyle
 from ..domain.errors import AuthenticationError, NetworkError, Refusal, RequestTimeoutError, ServerError, ThrottledError
 from .call_budget import active_budget
 from .wire import read_json
-
-if TYPE_CHECKING:
-    from collections.abc import Generator
-
-    from ..application.ports import Clock, HttpSender
-    from ..application.retry import RetryPolicy
-    from ..domain.credentials import BasicCredentials, OAuthCredentials
-    from ..domain.errors import GlsError
+lazy from ..application.ports import Clock, HttpSender
+lazy from ..application.retry import RetryPolicy
+lazy from ..domain.credentials import BasicCredentials, OAuthCredentials
+lazy from ..domain.errors import GlsError
 
 __all__ = ["OPERATION_NAME", "BasicAuthenticator", "OAuthAuthenticator", "TokenEndpoint"]
 

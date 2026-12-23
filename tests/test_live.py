@@ -5,14 +5,13 @@ Runs only with ``LIB_GLS_API_LIVE=1``. The settings (``.env`` or the environment
 Run it with ``-rP``: where the documentation allows several answers, a test prints the one GLS gave.
 """
 
-from __future__ import annotations
-
 import os
 import uuid
 from contextlib import closing, contextmanager
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import TYPE_CHECKING
+lazy from collections.abc import Generator, Iterator
+lazy from pathlib import Path
 
 import pytest
 from live_guard import names_a_test_system
@@ -46,15 +45,10 @@ from lib_gls_api import (
     parcel_shipment,
     save_labels,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Generator, Iterator
-    from pathlib import Path
-
-    from lib_gls_api import CreatedShipment
+lazy from lib_gls_api import CreatedShipment
 
 # One group: the end of day would close the parcels of a test that runs beside it.
-pytestmark = [pytest.mark.integration, pytest.mark.local_only, pytest.mark.os_agnostic, pytest.mark.xdist_group("gls-live")]
+pytestmark = [pytest.mark.integration, pytest.mark.local_only, pytest.mark.xdist_group("gls-live")]
 
 
 _VIENNA = Place(country_code="AT", zip_code="1010")

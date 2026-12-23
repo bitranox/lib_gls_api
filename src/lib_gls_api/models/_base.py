@@ -5,8 +5,6 @@ Answers are tolerant: a parcel exists once GLS has answered, so an odd value bes
 must not cost the caller the TrackID.
 """
 
-from __future__ import annotations
-
 import base64
 import binascii
 import codecs
@@ -19,8 +17,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from functools import cache
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, TypeVar, cast
+from typing import Annotated, Any, ClassVar, cast
 from uuid import UUID
+lazy from collections.abc import Callable, Mapping, Sequence
 
 import pydantic_core
 from pydantic import (
@@ -43,9 +42,6 @@ from pydantic import (
 from ..adapters.wire import read_json
 from ..domain.errors import FieldProblem, RequestValueError, joined_problems, problem_line
 from ..domain.text import first_forbidden, is_blank, shown_character
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
 
 __all__ = [
     "Amount",
@@ -100,10 +96,6 @@ __all__ = [
 
 _logger = logging.getLogger("lib_gls_api")
 
-_M = TypeVar("_M", bound=BaseModel)
-_A = TypeVar("_A", bound="AnswerModel")
-_E = TypeVar("_E", bound=StrEnum)
-_T = TypeVar("_T")
 
 # --- requests ----------------------------------------------------------------------------------
 
@@ -134,7 +126,7 @@ class RequestModel(BaseModel):
         return found
 
 
-def from_caller(operation: str, build: Callable[[], _T], *, name: str) -> _T:
+def from_caller[T](operation: str, build: Callable[[], T], *, name: str) -> T:
     """Return what ``build`` makes of the caller's values.
 
     Args:
@@ -363,7 +355,7 @@ WeightInput = Decimal | float | str
 # --- both --------------------------------------------------------------------------------------
 
 
-def known_or_text(kind: type[_E], *, check: Callable[[str], str] | None = None) -> Callable[[object], _E | str]:
+def known_or_text[E: StrEnum](kind: type[E], *, check: Callable[[str], str] | None = None) -> Callable[[object], E | str]:
     """Return a validator for a field that holds a known value or any other text.
 
     A plain pydantic union of the enum and ``str`` returns text for the known values too.
@@ -377,7 +369,7 @@ def known_or_text(kind: type[_E], *, check: Callable[[str], str] | None = None) 
     """
     members = {member.value.casefold(): member for member in kind}
 
-    def read(value: object) -> _E | str:
+    def read(value: object) -> E | str:
         if not isinstance(value, str):
             raise ValueError("must be a text")
         found = members.get(value.casefold())
@@ -433,11 +425,10 @@ Base64Bytes = Annotated[bytes, BeforeValidator(decoded_bytes), PlainSerializer(_
 _FREE_OBJECTS = 10_000
 _BYTES_PER_OBJECT = 64
 
-_Entry = TypeVar("_Entry")
 
 #: The type of a list in an answer. It stops at the first entry that does not fit: pydantic keeps
 #: hundreds of bytes for each one.
-Several = Annotated[tuple[_Entry, ...], FailFast()]
+type Several[Entry] = Annotated[tuple[Entry, ...], FailFast()]
 
 
 class Unread:
@@ -591,7 +582,7 @@ def _lenient(value: object, handler: ValidatorFunctionWrapHandler, info: Validat
         return None
     try:
         return handler(value)
-    except (ValueError, ArithmeticError):
+    except ValueError, ArithmeticError:
         report_unread(info, f"value(s) that cannot be read; {info.field_name} is None")
         return None
 
@@ -699,7 +690,7 @@ def as_fields(value: object, *names: str) -> dict[str, object]:
     return _spelled(cast("dict[str, object]", value), {name.casefold(): name for name in names}) if isinstance(value, dict) else {}
 
 
-def read_value(kind: type[_M], value: object, *, at: Sequence[str | int] = (), unread: Unread | None = None) -> _M:
+def read_value[M: BaseModel](kind: type[M], value: object, *, at: Sequence[str | int] = (), unread: Unread | None = None) -> M:
     """Return ``value`` as a model.
 
     Args:
@@ -777,7 +768,7 @@ def read_repaired(body: bytes) -> object:
     return read_json(_SURROGATE.sub(lambda found: "\\ufffd" if found[1] else found[0], text).encode("utf-8"))
 
 
-def read_answer(kind: type[_A], body: bytes, *, key: str | None = None) -> _A:
+def read_answer[A: AnswerModel](kind: type[A], body: bytes, *, key: str | None = None) -> A:
     """Return the body of an answer as a model.
 
     Args:

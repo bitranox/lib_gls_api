@@ -3,10 +3,11 @@ name = "lib_gls_api"
 version = "0.1.0"
 description = "Typed Python client and command line for the GLS ShipIT REST API: shipments, labels, tracking, parcel shops, pickups"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = [
     "lib_cli_exit_tools>=2.5.0",
     "rich-click>=1.9.9",
+    "click>=8.5.1",
     "httpx2>=2.18.1",
     "lib-layered-config>=9.2.1",
     "pydantic>=2.14.4",
@@ -18,27 +19,18 @@ classifiers = [
   "Development Status :: 4 - Beta",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
-  "Programming Language :: Python :: Free Threading :: 2 - Beta",
   "License :: OSI Approved :: MIT License",
   "Environment :: Console",
   "Typing :: Typed",
   "Operating System :: POSIX :: Linux",
-  "Operating System :: Microsoft :: Windows",
 ]
 
 # System packages required for CI runners (read by GitHub Actions workflow template)
 # Format: "apt_package_name" for Ubuntu, future: {"apt": "...", "brew": "...", "choco": "..."}
 [tool.ci]
 system-dependencies-ubuntu = []
-system-dependencies-windows-pip = []
-system-dependencies-windows-choco = []
-os = ["ubuntu-latest", "windows-latest"]
-free-threaded = ["3.14", "3.15"]
+os = ["ubuntu-latest"]
 
 [project.urls]
 Homepage = "https://github.com/bitranox/lib_gls_api"
@@ -65,7 +57,6 @@ dev = [
   # Re-enable once codecov-cli relaxes its click<8.3.0 pin.
   # "codecov-cli>=11.2.6",
   # Transitive CVE pins
-  "click>=8.5.1",         # CVE-2026-7246
   "pip-audit>=2.10.1",
   "import-linter>=2.17",
   "pydantic>=2.14.4",
@@ -107,7 +98,7 @@ include = [
 
 [tool.ruff]
 line-length = 160
-target-version = "py311"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = [
@@ -170,10 +161,6 @@ addopts = ["--doctest-modules"]
 doctest_optionflags = ["ELLIPSIS", "NORMALIZE_WHITESPACE"]
 pythonpath = ["src"]
 markers = [
-  "os_agnostic: test runs on every supported operating system",
-  "os_windows: test exercises Windows-only behavior",
-  "os_posix: test exercises behavior requiring POSIX semantics",
-  "os_linux: test exercises Linux-only behavior",
   "local_only: test only runs in local development environments (skipped in CI)",
   "integration: tests requiring external resources (a GLS test system); run via 'make testintegration'",
 ]

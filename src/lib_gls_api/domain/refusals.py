@@ -1,10 +1,8 @@
 """Which error a refusal of GLS becomes: the code decides before the status."""
 
-from __future__ import annotations
-
 import re
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+lazy from collections.abc import Mapping, Sequence
 
 from .enums import GlsErrorCode
 from .errors import (
@@ -21,11 +19,7 @@ from .errors import (
     UnknownPathError,
     WrongParcelStatusError,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-
-    from .errors import Outcome, Refusal
+lazy from .errors import Outcome, Refusal
 
 __all__ = ["CODE_ERRORS", "STATUS_ERRORS", "refusal_error"]
 

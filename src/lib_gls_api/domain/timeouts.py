@@ -1,10 +1,8 @@
-"""The largest timeout the library accepts, the same on every platform."""
-
-from __future__ import annotations
+"""The largest timeout the library accepts."""
 
 __all__ = ["MAX_TIMEOUT_SECONDS"]
 
-#: Largest timeout accepted, in whole seconds. Windows keeps a socket timeout as 2**31 - 1
-#: milliseconds and fails a larger one only when the socket is used, far from the bad value;
-#: one portable cap keeps the refusal identical on every platform.
+#: Largest timeout accepted, in whole seconds. A socket waits with ``poll()``, which takes an int of
+#: milliseconds, at most 2**31 - 1; a larger one would fail only when the socket is used, far from
+#: the bad value.
 MAX_TIMEOUT_SECONDS = 2147483

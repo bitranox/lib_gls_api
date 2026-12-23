@@ -1,7 +1,5 @@
 """The ``[gls]`` configuration: layers, checks, secrets, and messages that hold no value."""
 
-from __future__ import annotations
-
 import json
 import tomllib
 from pathlib import Path
@@ -13,8 +11,6 @@ from lib_gls_api.config import GlsSettings, HttpSettings, LabelSettings, get_def
 from lib_gls_api.domain.credentials import BasicCredentials, OAuthCredentials
 from lib_gls_api.domain.enums import AuthMethod, LabelFormat, TemplateSet
 from lib_gls_api.domain.errors import ConfigurationError, Outcome
-
-pytestmark = pytest.mark.os_agnostic
 
 MARK = "Mark3r"
 BASIC: dict[str, Any] = {"base_url": "https://gls.example.com", "path_prefix": "/backend/rs", "auth": "basic", "username": "shop", "password": "pw"}

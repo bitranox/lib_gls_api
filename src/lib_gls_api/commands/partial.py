@@ -1,11 +1,6 @@
 """The error of a command that did part of its work."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from ..domain.errors import Outcome
+lazy from ..domain.errors import Outcome
 
 __all__ = ["PartialError"]
 

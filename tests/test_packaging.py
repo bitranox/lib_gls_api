@@ -7,8 +7,6 @@ therefore built from an allowlist, and this test builds one from a copy of the t
 holds such decoys. The wheel must still carry the package data the runtime loads.
 """
 
-from __future__ import annotations
-
 import shutil
 import tarfile
 import zipfile
@@ -97,7 +95,6 @@ def wheel_members(built_tree: Path, tmp_path_factory: pytest.TempPathFactory) ->
     return members
 
 
-@pytest.mark.os_agnostic
 def test_the_sdist_holds_only_allowlisted_top_level_entries(sdist_members: list[str]) -> None:
     top_level = {member.split("/", 1)[0] for member in sdist_members}
 
@@ -109,28 +106,24 @@ def test_the_sdist_holds_only_allowlisted_top_level_entries(sdist_members: list[
     assert [member for member in sdist_members if member.startswith("skills/") and member.endswith(".md")] == ["skills/gls-shipping/SKILL.md"]
 
 
-@pytest.mark.os_agnostic
 def test_the_sdist_ships_only_the_package_under_src(sdist_members: list[str]) -> None:
     under_src = {member.split("/")[1] for member in sdist_members if member.startswith("src/") and member.count("/") >= 1}
 
     assert under_src == {PACKAGE}
 
 
-@pytest.mark.os_agnostic
 def test_the_sdist_carries_no_compiled_bytecode(sdist_members: list[str]) -> None:
     compiled = [member for member in sdist_members if "__pycache__" in member.split("/") or member.endswith(".pyc")]
 
     assert not compiled, f"the sdist ships bytecode: {compiled[:5]}"
 
 
-@pytest.mark.os_agnostic
 def test_the_wheel_carries_the_package_data_the_runtime_loads(wheel_members: list[str]) -> None:
     missing = [name for name in REQUIRED_WHEEL_DATA if name not in wheel_members]
 
     assert not missing, f"the wheel lacks package data: {missing}"
 
 
-@pytest.mark.os_agnostic
 def test_the_wheel_carries_only_the_package_and_its_metadata(wheel_members: list[str]) -> None:
     top_level = {member.split("/", 1)[0] for member in wheel_members}
     foreign = sorted(name for name in top_level if name != PACKAGE and not name.endswith(".dist-info"))

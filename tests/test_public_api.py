@@ -1,14 +1,13 @@
 """What a program that uses the library can write with names of the package root alone."""
 
-from __future__ import annotations
-
 import inspect
 import json
 import logging
 import re
 from contextlib import nullcontext
 from datetime import date
-from typing import TYPE_CHECKING
+lazy from collections.abc import Callable, Iterable
+lazy from contextlib import AbstractContextManager
 
 import pytest
 from fake_gls import answer, make_settings, refusal, running_server
@@ -29,12 +28,6 @@ from lib_gls_api import (
 )
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
-    from contextlib import AbstractContextManager
-
-pytestmark = pytest.mark.os_agnostic
 
 
 class _OwnTransport:

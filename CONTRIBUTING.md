@@ -42,8 +42,6 @@ workflow and the checks a change must pass before it merges. For the tooling det
   pip-audit, and Pytest with coverage, including the module doctests. It runs against the
   project `.venv`, which bmk syncs first.
 - Name tests for the behavior under test and keep each case focused.
-- Mark OS constraints with the provided markers (`@pytest.mark.os_agnostic`,
-  `@pytest.mark.os_windows`, and the rest declared in `pyproject.toml`).
 - Mark a test that needs an external resource (a GLS test system, a network service) with both
   `@pytest.mark.integration` and `@pytest.mark.local_only`: `integration` keeps it out of
   `make test` (it runs via `make testintegration`), and `local_only` keeps it out of CI, which

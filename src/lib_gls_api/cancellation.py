@@ -1,10 +1,8 @@
 """Cancelling several parcels: GLS takes one per request, so some can succeed and others not."""
 
-from __future__ import annotations
-
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+lazy from collections.abc import Callable, Mapping, Sequence
 
 from .application.handover import SendRecord
 from .domain.errors import (
@@ -18,11 +16,7 @@ from .domain.errors import (
     UnknownPathError,
 )
 from .domain.text import loggable
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
-
-    from .models.operations import Cancellation
+lazy from .models.operations import Cancellation
 
 __all__ = ["FailedCancellation", "ShipmentCancellation", "cancel_each"]
 

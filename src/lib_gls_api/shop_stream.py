@@ -1,22 +1,16 @@
 """The parcel shops of a country, read one by one: the list is too large to hold."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+lazy from collections.abc import Iterable, Iterator
+lazy from contextlib import AbstractContextManager
+lazy from types import TracebackType
+lazy from typing import Self
 
 from .domain.errors import UnexpectedResponseError
 from .models._base import AnswerFormatError, Unread, parse_answer, read_value
 from .models._rows import read_rows
 from .models.parcelshops import ParcelShop
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
-    from contextlib import AbstractContextManager
-    from types import TracebackType
-    from typing import Self
-
-    from .application.operations import OperationRequest
-    from .application.ports import GlsTransport
+lazy from .application.operations import OperationRequest
+lazy from .application.ports import GlsTransport
 
 __all__ = ["ParcelShopStream"]
 

@@ -3,8 +3,6 @@
 ``eq=False`` keeps pytest and debuggers from printing the fields of two unequal credentials.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 __all__ = ["AccessToken", "BasicCredentials", "OAuthCredentials"]
