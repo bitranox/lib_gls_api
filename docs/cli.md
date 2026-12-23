@@ -40,7 +40,8 @@ are written with a `kind` field.
 ## For scripts
 
 Exit codes: `0` done or yes, `1` the call worked and the answer is no (not valid, not cancelled,
-nothing found), `2` an error.
+nothing found), `2` an error. Ctrl-C ends with `130` and one line on stderr, without JSON; during
+a command that changes something, that line says what may have happened and names your references.
 
 With `--json` one ASCII JSON object is printed:
 

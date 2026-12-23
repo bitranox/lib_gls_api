@@ -8,6 +8,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
 import rich_click as click
+from lib_layered_config import ConfigError
 from pydantic import TypeAdapter, ValidationError
 
 from ..commands.labels import LabelsNotSavedError
@@ -106,8 +107,8 @@ def run(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> Non
         if not as_json:
             raise
         _report_failure(name, {"type": "UsageError", "message": error.format_message()}, data=None, as_json=as_json)
-    except (OSError, ValueError) as error:
-        # Without a client nothing was sent; with one, a failure that is no GlsError says nothing about GLS.
+    except (OSError, ValueError, ConfigError) as error:
+        # ConfigError: a configuration file cannot be read. Without a client nothing was sent; with one, a failure that is no GlsError says nothing about GLS.
         outcome = Outcome.UNKNOWN if ctx.meta.get(_OPENED) else Outcome.NOT_SENT
         failure = _invalid(error) if isinstance(error, ValidationError) else _failure(error)
         _report_failure(name, failure | {"outcome": str(outcome)}, data=None, as_json=as_json)

@@ -3,13 +3,11 @@
 <!-- Badges -->
 [![CI](https://github.com/bitranox/lib_gls_api/actions/workflows/default_cicd_public.yml/badge.svg)](https://github.com/bitranox/lib_gls_api/actions/workflows/default_cicd_public.yml)
 [![CodeQL](https://github.com/bitranox/lib_gls_api/actions/workflows/codeql.yml/badge.svg)](https://github.com/bitranox/lib_gls_api/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/bitranox/lib_gls_api/blob/main/LICENSE)
 [![Open in Codespaces](https://img.shields.io/badge/Codespaces-Open-blue?logo=github&logoColor=white&style=flat-square)](https://codespaces.new/bitranox/lib_gls_api?quickstart=1)
 [![PyPI](https://img.shields.io/pypi/v/lib_gls_api.svg)](https://pypi.org/project/lib_gls_api/)
 [![PyPI - Downloads](https://img.shields.io/pypi/dm/lib_gls_api.svg)](https://pypi.org/project/lib_gls_api/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-46A3FF?logo=ruff&labelColor=000)](https://docs.astral.sh/ruff/)
-[![codecov](https://codecov.io/gh/bitranox/lib_gls_api/graph/badge.svg?token=UFBaUDIgRk)](https://codecov.io/gh/bitranox/lib_gls_api)
-[![Maintainability](https://qlty.sh/badges/041ba2c1-37d6-40bb-85a0-ec5a8a0aca0c/maintainability.svg)](https://qlty.sh/gh/bitranox/projects/lib_gls_api)
 [![security: bandit](https://img.shields.io/badge/security-bandit-yellow.svg)](https://github.com/PyCQA/bandit)
 
 A typed Python client and command line for the GLS ShipIT REST API: create shipments, get the
@@ -41,7 +39,7 @@ uv add lib_gls_api                 # as a library
 uv tool install lib_gls_api        # the command lib-gls-api
 ```
 
-Python 3.11 or newer. More: [docs/installation.md](docs/installation.md).
+Python 3.11 or newer. More: [docs/installation.md](https://github.com/bitranox/lib_gls_api/blob/main/docs/installation.md).
 
 ## Quick start
 
@@ -75,12 +73,12 @@ production system.
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): every key, the layers, secrets and the `.env` rule
-- [Shipments and labels](docs/shipments.md): services, parcel shops, returns, label formats
-- [Tracking and parcel shops](docs/tracking.md): find parcels, proof of delivery, shops, pickups
-- [Errors and outcomes](docs/errors.md): what to do after a failure
-- [Command line](docs/cli.md): commands, JSON envelope, exit codes
-- [Architecture](docs/systemdesign/module_reference.md): layers and their rules
+- [Configuration](https://github.com/bitranox/lib_gls_api/blob/main/docs/configuration.md): every key, the layers, secrets and the `.env` rule
+- [Shipments and labels](https://github.com/bitranox/lib_gls_api/blob/main/docs/shipments.md): services, parcel shops, returns, label formats
+- [Tracking and parcel shops](https://github.com/bitranox/lib_gls_api/blob/main/docs/tracking.md): find parcels, proof of delivery, shops, pickups
+- [Errors and outcomes](https://github.com/bitranox/lib_gls_api/blob/main/docs/errors.md): what to do after a failure
+- [Command line](https://github.com/bitranox/lib_gls_api/blob/main/docs/cli.md): commands, JSON envelope, exit codes
+- [Architecture](https://github.com/bitranox/lib_gls_api/blob/main/docs/systemdesign/module_reference.md): layers and their rules
 
-[Development](docs/development.md) - [Contributing](CONTRIBUTING.md) - [Changelog](CHANGELOG.md) -
-[AI transparency](ai-transparency.md) - [License](LICENSE)
+[Development](https://github.com/bitranox/lib_gls_api/blob/main/docs/development.md) - [Contributing](https://github.com/bitranox/lib_gls_api/blob/main/CONTRIBUTING.md) - [Changelog](https://github.com/bitranox/lib_gls_api/blob/main/CHANGELOG.md) -
+[AI transparency](https://github.com/bitranox/lib_gls_api/blob/main/ai-transparency.md) - [License](https://github.com/bitranox/lib_gls_api/blob/main/LICENSE)

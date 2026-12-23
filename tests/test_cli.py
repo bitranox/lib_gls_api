@@ -8,12 +8,15 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from fake_gls import PREFIX, FakeServer, Reply, answer, make_settings, refusal, running_server
+from lib_layered_config import InvalidFormatError
 
 from lib_gls_api.cli import main
 from lib_gls_api.cli.context import CliEnvironment
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from lib_gls_api.config import GlsSettings
 
 pytestmark = pytest.mark.os_agnostic
 
@@ -285,3 +288,20 @@ def test_a_bad_value_names_the_field_and_is_not_repeated(argv: tuple[str, ...], 
 def test_tracking_accepts_days_in_the_past() -> None:
     with running_server([answer({"UnitItems": []})]) as server:
         assert _run(server, "track", "--from", "2020-01-01", "--to", "2020-01-02") == 1
+
+
+def test_a_broken_config_file_is_an_error_not_a_no(capsys: pytest.CaptureFixture[str]) -> None:
+    def broken(_profile: str | None) -> GlsSettings:
+        raise InvalidFormatError("config.toml is not valid TOML")
+
+    assert main(["health", "--json"], environment=CliEnvironment(load=broken)) == 2
+
+    error = _envelope(capsys)["error"]
+    assert (error["outcome"], "config.toml" in error["message"]) == ("not_sent", True)
+
+
+def test_shops_near_an_address(capsys: pytest.CaptureFixture[str]) -> None:
+    with running_server([answer({"ParcelShop": [{"ParcelShopID": "040-1"}]})]) as server:
+        assert _run(server, "parcelshops", "address", "--country", "AT", "--zip", "1010", "--max", "2", "--json") == 0
+
+    assert _envelope(capsys)["data"][0]["shop_id"] == "040-1"
