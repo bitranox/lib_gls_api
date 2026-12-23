@@ -22,9 +22,28 @@ with create_client(load_settings()) as gls:
     gls.order_pickup(PickupOrder(preferred_date=date(2027, 1, 5), parcels=2))
 ```
 
-Other operations: `cancel_parcel(track_id)`, `reprint_parcel(identifier)` (cancels the old label
+Other operations: `reprint_parcel(identifier)` (cancels the old label
 and makes a new one), `update_parcel_weight(identifier, weight=...)`,
 `allowed_services(source, destination)` and `end_of_day(day)`.
+
+## Cancelling
+
+GLS cancels one parcel per request and documents no way to cancel a shipment as a whole.
+`cancel_parcel(track_id)` cancels one; `cancel_shipment` cancels every parcel of what
+`create_shipment` returned (or of a list of TrackIDs):
+
+```python
+from lib_gls_api import create_client, load_settings
+
+with create_client(load_settings()) as gls:
+    done = gls.cancel_shipment(["ABCD1234"])
+    if not done.accepted:
+        print(done.parcels, done.failed)  # already scanned, or a request that failed
+```
+
+A result `CANCELLATION_PENDING` means GLS will try again itself; `SCANNED` means it is too
+late. Do not repeat a cancellation whose outcome is unknown without looking first: GLS answers a
+second one with a server error.
 
 `end_of_day` closes the day for every shipper your login can use and cannot be undone.
 

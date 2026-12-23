@@ -11,7 +11,7 @@ import rich_click as click
 from lib_layered_config import ConfigError
 from pydantic import TypeAdapter, ValidationError
 
-from ..commands.labels import LabelsNotSavedError
+from ..commands.partial import PartialError
 from ..composition import create_client
 from ..domain.errors import FieldProblem, GlsError, Outcome, RequestValueError, problem_line
 from ..typed_click import option
@@ -98,8 +98,8 @@ def run(ctx: click.Context, work: Callable[[], Result], *, as_json: bool) -> Non
     name = ctx.info_name or ""
     try:
         result = work()
-    except LabelsNotSavedError as error:
-        failure = _failure(error) | {"outcome": str(Outcome.COMPLETED)}
+    except PartialError as error:
+        failure = _failure(error) | {"outcome": str(error.outcome)}
         _report_failure(name, failure, data=error.data, as_json=as_json)
     except GlsError as error:
         _report_failure(name, _failure(error), data=None, as_json=as_json)

@@ -8,9 +8,10 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..domain.errors import FieldProblem, RequestValueError
+from ..domain.errors import FieldProblem, Outcome, RequestValueError
 from ..domain.text import loggable
 from ..labels import save_labels
+from .partial import PartialError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -23,7 +24,7 @@ _STEM = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _SUFFIXES = r"\.(pdf|png|zpl|bin)"
 
 
-class LabelsNotSavedError(Exception):
+class LabelsNotSavedError(PartialError):
     """GLS made the parcels, but their files could not be written.
 
     Attributes:
@@ -34,8 +35,8 @@ class LabelsNotSavedError(Exception):
         """Create the error."""
         again = " or ".join(f"reprint --track-id {loggable(track_id)}" for track_id in track_ids[:1])
         advice = f"; get a new label with: {again}" if again else ""
-        super().__init__(f"GLS made the parcels, but the labels were not saved: {cause}. Do not repeat the request{advice}")
-        self.data = data
+        message = f"GLS made the parcels, but the labels were not saved: {cause}. Do not repeat the request{advice}"
+        super().__init__(data, message=message, outcome=Outcome.COMPLETED)
 
 
 def shown_shipment(created: CreatedShipment) -> dict[str, object]:

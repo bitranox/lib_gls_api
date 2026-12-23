@@ -2,21 +2,21 @@
 
 `lib-gls-api [--profile NAME] [--traceback] COMMAND`. Each command has `--help`.
 
-| Command                                              | Does                                           |
-|------------------------------------------------------|------------------------------------------------|
-| `health`                                             | checks that GLS is reached and the login works |
-| `ship REQUEST --out DIR`                             | creates a shipment and saves its labels        |
-| `validate REQUEST`                                   | asks GLS what is wrong with a shipment         |
-| `cancel TRACK_ID`                                    | cancels a parcel                               |
-| `reprint --track-id ID --out DIR`                    | makes and saves a new label                    |
-| `update-weight --track-id ID --weight KG`            | sets a parcel's weight                         |
-| `allowed-services --from CC:ZIP --to CC:ZIP`         | products and services of a route               |
-| `track --track-id ID` or `track --from DAY --to DAY` | status                                         |
-| `pod --track-id ID --out FILE`                       | saves the proof of delivery                    |
-| `parcelshops get/country/address/near`               | finds parcel shops                             |
-| `end-of-day DAY --yes`                               | closes the day, for every shipper of the login |
-| `pickup --date DAY --parcels N`                      | orders a pickup                                |
-| `info`                                               | prints the package metadata                    |
+| Command                                              | Does                                                     |
+|------------------------------------------------------|----------------------------------------------------------|
+| `health`                                             | checks that GLS is reached and the login works           |
+| `ship REQUEST --out DIR`                             | creates a shipment and saves its labels                  |
+| `validate REQUEST`                                   | asks GLS what is wrong with a shipment                   |
+| `cancel TRACK_ID...`                                 | cancels parcels; all of a shipment with all its TrackIDs |
+| `reprint --track-id ID --out DIR`                    | makes and saves a new label                              |
+| `update-weight --track-id ID --weight KG`            | sets a parcel's weight                                   |
+| `allowed-services --from CC:ZIP --to CC:ZIP`         | products and services of a route                         |
+| `track --track-id ID` or `track --from DAY --to DAY` | status                                                   |
+| `pod --track-id ID --out FILE`                       | saves the proof of delivery                              |
+| `parcelshops get/country/address/near`               | finds parcel shops                                       |
+| `end-of-day DAY --yes`                               | closes the day, for every shipper of the login           |
+| `pickup --date DAY --parcels N`                      | orders a pickup                                          |
+| `info`                                               | prints the package metadata                              |
 
 `health` proves the login, not that your contact ID may ship.
 

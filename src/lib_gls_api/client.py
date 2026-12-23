@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .application import operations as api
 from .builders import parcel_shipment
-from .domain.errors import CompletedButUnreadableError, FieldProblem, RequestValueError, UnreadableAnswerError
+from .domain.errors import CompletedButUnreadableError, FieldProblem, GlsError, RequestValueError, UnreadableAnswerError
 from .domain.text import loggable
 from .models._base import (
     AnswerFormatError,
@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from .models.shipments import CustomContent, PrintingOptions, ReturnOptions
     from .models.tracking import TrackedParcel
 
-__all__ = ["ClientDefaults", "GlsClient", "ParcelShopStream"]
+__all__ = ["ClientDefaults", "FailedCancellation", "GlsClient", "ParcelShopStream", "ShipmentCancellation"]
 
 _logger = logging.getLogger("lib_gls_api")
 
@@ -72,6 +72,32 @@ _SHOP_ID: TypeAdapter[str] = TypeAdapter(Annotated[str, Field(pattern=r"^[A-Za-z
 
 _ONE_MIB = 1024 * 1024
 _MIDDLEWARE = "lib_gls_api"
+
+
+@dataclass(frozen=True, slots=True)
+class FailedCancellation:
+    """A parcel whose cancellation raised; ``error.outcome`` says whether it may be cancelled."""
+
+    track_id: str
+    error: GlsError
+
+
+@dataclass(frozen=True, slots=True)
+class ShipmentCancellation:
+    """What became of each parcel of a cancelled shipment.
+
+    Attributes:
+        parcels: The answers GLS gave.
+        failed: The parcels without an answer that can be used.
+    """
+
+    parcels: tuple[Cancellation, ...]
+    failed: tuple[FailedCancellation, ...] = ()
+
+    @property
+    def accepted(self) -> bool:
+        """Whether every parcel is cancelled, or GLS will cancel it."""
+        return not self.failed and all(item.accepted for item in self.parcels)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +186,33 @@ class GlsClient:
         track = _checked(api.CANCEL_PARCEL, _TRACK_ID, track_id, name="track_id")
         request = api.OperationRequest(api.CANCEL_PARCEL, path_values=(("track_id", track),), references=(track,))
         return self._write(request, _reader(Cancellation), track_ids=lambda found: (found.track_id or track,))
+
+    def cancel_shipment(self, shipment: CreatedShipment | Sequence[str]) -> ShipmentCancellation:
+        """Cancel every parcel of a shipment.
+
+        GLS cancels one parcel per request. A parcel whose request fails does not stop the others.
+
+        Args:
+            shipment: What :meth:`create_shipment` returned, or the TrackIDs.
+
+        Returns:
+            What became of each parcel; ``accepted`` is true only when all are cancelled or pending.
+
+        Raises:
+            RequestValueError: There is no TrackID, or one is not usable; nothing was sent.
+        """
+        given = shipment.track_ids if isinstance(shipment, CreatedShipment) else shipment
+        if isinstance(given, str) or not given:
+            raise RequestValueError(api.CANCEL_PARCEL.name, problems=(FieldProblem(field="track_ids", message="must be a list of at least one TrackID"),))
+        tracks = tuple(_checked(api.CANCEL_PARCEL, _TRACK_ID, track_id, name="track_id") for track_id in given)
+        done: list[Cancellation] = []
+        failed: list[FailedCancellation] = []
+        for track in tracks:
+            try:
+                done.append(self.cancel_parcel(track))
+            except GlsError as error:
+                failed.append(FailedCancellation(track_id=track, error=error))
+        return ShipmentCancellation(parcels=tuple(done), failed=tuple(failed))
 
     def allowed_services(self, source: Place, destination: Place, *, contact_id: str | None = None) -> AllowedServices:
         """Return the products and services a route could have; without a contact ID, the general ones."""

@@ -252,7 +252,7 @@ def _client(server: FakeServer, **changes: Any) -> GlsClient:
 
 
 def test_operations_client_methods_and_this_table_are_the_same_set() -> None:
-    public = {name for name in vars(GlsClient) if not name.startswith("_")} - {"close", "ship"}
+    public = {name for name in vars(GlsClient) if not name.startswith("_")} - {"close", "ship", "cancel_shipment"}  # these two call other operations
 
     assert public == {spec.name for spec in OPERATIONS} == set(CALLS)
 

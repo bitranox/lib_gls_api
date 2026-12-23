@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import rich_click as click
 
+from ..commands.cancel import cancel_all
 from ..commands.labels import LabelTarget
 from ..commands.requests import read_request
 from ..domain.enums import Product
@@ -80,16 +81,16 @@ def validate(ctx: click.Context, *, request: BinaryIO, as_json: bool) -> None:
 
 
 @click.command("cancel", **COMMAND)
-@argument("track_id", metavar="TRACK_ID")
+@argument("track_ids", metavar="TRACK_ID...", nargs=-1, required=True)
 @json_option
 @click.pass_context
-def cancel(ctx: click.Context, *, track_id: str, as_json: bool) -> None:
-    """Cancel one parcel."""
+def cancel(ctx: click.Context, *, track_ids: tuple[str, ...], as_json: bool) -> None:
+    """Cancel parcels; give every TrackID of a shipment to cancel all of it."""
 
     def work() -> Result:
         with client_of(ctx) as client:
-            done = client.cancel_parcel(track_id)
-        return Result(done.model_dump(mode="json"), no=not done.accepted)
+            data, accepted = cancel_all(client, track_ids)
+        return Result(data, no=not accepted)
 
     run(ctx, work, as_json=as_json)
 
